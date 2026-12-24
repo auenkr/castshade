@@ -1,8 +1,8 @@
 import { Mesh } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { assembly } from "./model.ts";
-import { simulate } from "./simulator.ts";
-import { N, names } from "./geometry.ts";
+import { HD, simulate } from "./simulator.ts";
+import { names } from "./geometry.ts";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { preview } from "vite";
@@ -17,7 +17,7 @@ try {
   const p = await b.newPage({ viewport: { width: 1320, height: 850 } });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  p.setDefaultTimeout(10000);
+  p.setDefaultTimeout(30000);
   const verified = p.getByText("Mesh verified");
   const generate = p.getByText("Generate shadow");
   const upload = p.locator("input[type=file]");
@@ -41,6 +41,23 @@ try {
   await p.screenshot({ path: join(dir, "sample.png") });
   await p.context().setOffline(true);
   const original = await save("sample");
+  const light = p.locator(".light");
+  const warm = await light.evaluate(
+    (el) => getComputedStyle(el).backgroundImage,
+  );
+  await p.getByRole("button", { name: "Blue LED" }).click();
+  assert.notEqual(
+    warm,
+    await light.evaluate((el) => getComputedStyle(el).backgroundImage),
+  );
+  await p.getByLabel("Custom LED color").fill("#4bff96");
+  assert.equal(await p.locator(".swatches input").inputValue(), "#4bff96");
+  const png = p.waitForEvent("download");
+  await p.getByText("4K PNG").click();
+  const photo = await readFile(await (await png).path());
+  assert.equal(photo.readUInt32BE(16), 4096);
+  assert.equal(photo.readUInt32BE(20), 4096);
+
   await p.getByText("3D model").click();
   await p.getByText("See inside").click();
   await p.locator(".model canvas").waitFor();
@@ -103,22 +120,32 @@ try {
         new STLLoader().parse(new Uint8Array(updated[name + ".stl"]).buffer),
       ),
   );
-  const simulated = simulate(assembly(reloaded, 72, false), 72, 480);
-  const wallMask = await p.locator(".wall canvas").evaluate((c) => {
+  const simulated = simulate(assembly(reloaded, 72, false), 72, 480, HD);
+  const packed = await p.locator(".wall canvas").evaluate((c) => {
+    if (
+      c.width !== 4096 ||
+      c.height !== 4096 ||
+      getComputedStyle(c).filter !== "none"
+    )
+      throw Error("Expected sharp 4K mask");
     const rgba = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
     const rows = [];
-    for (let i = 0; i < rgba.length; i += 4 * c.width) {
+    for (let i = 3; i < rgba.length; i += 4 * c.width) {
       let row = "";
-      for (let j = i; j < i + 4 * c.width; j += 4)
-        row += rgba[j + 3] ? "1" : "0";
+      for (let j = i; j < i + 4 * c.width; j += 32) {
+        let byte = 0;
+        for (let bit = 0; bit < 8; bit++)
+          if (rgba[j + 4 * bit]) byte |= 1 << bit;
+        row += String.fromCharCode(byte);
+      }
       rows.push(row);
     }
-    return rows.join("");
+    return btoa(rows.join(""));
   });
-  assert.equal(wallMask.length, N * N);
+  const mask = Buffer.from(packed, "base64");
   assert.ok(
-    simulated.every((v, i) => v === Number(wallMask[i])),
-    "exported mesh must reproduce the on-screen shadow mask",
+    simulated.every((v, i) => v === ((mask[i >> 3] >> (i & 7)) & 1)),
+    "reloaded STL should reproduce every 4K pixel",
   );
   await p.getByText("Edit crop").click();
   await p.getByText("Reset crop").click();

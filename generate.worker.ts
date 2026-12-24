@@ -1,6 +1,6 @@
 import { design } from "./geometry";
 import { parts, assembly, type PackedMesh } from "./model";
-import { simulate, compare } from "./simulator";
+import { simulate, compare, HD } from "./simulator";
 
 export type Request = {
   pixels: Uint8ClampedArray;
@@ -36,12 +36,19 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     );
     if (!overlap)
       throw Error("No matching silhouette. Adjust the crop or threshold.");
-    const shadow = new Uint8ClampedArray(pixels.length);
-    for (let i = 0; i < blocked.length; i++) {
+    self.postMessage({ stage: "Rendering 4K projection…" });
+    const detail = simulate(
+      assembly(items, height, false),
+      height,
+      diameter,
+      HD,
+    );
+    const shadow = new Uint8ClampedArray(detail.length * 4);
+    for (let i = 0; i < detail.length; i++) {
       shadow[4 * i] = 25;
       shadow[4 * i + 1] = 23;
       shadow[4 * i + 2] = 25;
-      shadow[4 * i + 3] = blocked[i] * 255;
+      shadow[4 * i + 3] = detail[i] * 255;
     }
     const meshes = items.map(({ geometry: g }) => ({
       position: g.getAttribute("position").array as Float32Array,

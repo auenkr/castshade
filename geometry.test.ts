@@ -85,19 +85,26 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
       new Uint8Array(files[obj.name + ".stl"]).buffer,
     );
   const objects = assembly(items, d.height, false);
+  const predicted = simulate(objects, d.height, d.diameter);
   const ray = new T.Raycaster();
   ray.ray.origin.set(0, 0, d.height);
   let count = 0;
   for (let i = -12; i <= 12; i++)
     for (let j = -12; j <= 12; j++) {
-      const x = i * 21 + 0.327,
-        y = j * 21 + 0.753;
+      const u = N / 2 + i * 32,
+        v = N / 2 - j * 32 - 2;
+      const x = ((u + 0.5 - N / 2) * d.diameter) / N,
+        y = ((N / 2 - v - 0.5) * d.diameter) / N;
       if (Math.max(Math.abs(x), Math.abs(y)) < outer) continue;
       ray.ray.direction.set(x, y, -d.height);
       ray.far = ray.ray.direction.length();
       ray.ray.direction.normalize();
       const hits = ray.intersectObjects(objects, false);
-      assert.equal(hits.length === 0, lit(d, x, y), `ray at ${x},${y}`);
+      assert.equal(
+        hits.length === 0,
+        !predicted[v * N + u],
+        `ray at ${x},${y}`,
+      );
       count++;
     }
   assert.equal(count, 600);

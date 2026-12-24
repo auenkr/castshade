@@ -211,6 +211,7 @@ export function render(
   zoom: number,
   split: boolean,
   cutaway: boolean,
+  ledColor: string,
 ) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   el.append(r.domElement);
@@ -238,10 +239,10 @@ export function render(
   scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 4));
   const led = new T.Mesh(
     new T.SphereGeometry(2.5),
-    new T.MeshBasicMaterial({ color: 0xffefb9 }),
+    new T.MeshBasicMaterial({ color: ledColor }),
   );
   led.position.z = height;
-  const glow = new T.PointLight(0xffae50, 4200);
+  const glow = new T.PointLight(ledColor, 4200);
   glow.position.copy(led.position);
   scene.add(led, glow);
   const leads = [-1, 1].map((x) => {

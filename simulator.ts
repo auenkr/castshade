@@ -7,7 +7,14 @@ export const excludedWidth = (height: number) =>
 
 // Point-source shadow mapping. Project every triangle between the emitter
 // and wall, independently of the masks used to generate the side panels.
-export function simulate(objects: Mesh[], height: number, diameter: number) {
+export const HD = 4096;
+export function simulate(
+  objects: Mesh[],
+  height: number,
+  diameter: number,
+  resolution = N,
+) {
+  const N = resolution;
   const blocked = new Uint8Array(N * N);
   function fill(a: Vector3, b: Vector3, c: Vector3) {
     const first = Math.max(0, Math.ceil(Math.min(a.y, b.y, c.y) - 0.5));

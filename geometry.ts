@@ -1,3 +1,5 @@
+import triangulate from "cdt2d";
+import { ShapeUtils, Vector2 } from "three";
 // Millimeters. The mounting wall is z=0. Side indices run clockwise from top.
 export const R = 48,
   thickness = 1.2,
@@ -158,45 +160,148 @@ export function lit(d: Design, x: number, y: number) {
   return cells[row * cols + col] === 0;
 }
 
-// Print outer face down. Local x runs clockwise, y goes from wall to cap,
-// local z points inward. Scale the edge miters and aperture edges together.
-export function panelMesh({ cells, stops }: Panel, height: number) {
-  const points: number[] = [],
-    faces: number[] = [],
-    ids = new Map<number, number>();
-  const rows = cells.length / cols;
-  function vertex(x: number, y: number, z: number) {
-    const key = (z * (rows + 1) + y) * (cols + 1) + x;
-    if (!ids.has(key)) {
-      const factor = z ? 1 : outer / R;
-      const inner = start + ((stops[x] - start) * (y - 1)) / (rows - 2);
-      const h =
-        y === 0
-          ? plate
-          : y === rows
-            ? lid(height)
-            : height + (inner - height) * factor;
-      ids.set(key, points.length / 3);
-      points.push(((2 * x) / cols - 1) * R * factor, h - plate, z * thickness);
-    }
-    return ids.get(key)!;
-  }
+// Walk each exposed cell edge once with material on the left. Connectivity
+// repair ensures that each perimeter vertex has exactly one outgoing edge.
+function contours({ cells, stops }: Panel, height: number) {
+  const rows = cells.length / cols,
+    stride = cols + 1;
+  const next = new Map<number, number>();
   for (let i = 0; i < cells.length; i++) {
     if (!cells[i]) continue;
     const x = i % cols,
-      y = Math.floor(i / cols);
-    const quad = (...corners: number[]) => {
-      const [a, b, c, d] = corners.map((j) =>
-        vertex(x + (j & 1), y + ((j >> 1) & 1), j >> 2),
+      y = Math.floor(i / cols),
+      k = x + stride * y;
+    if (!cells[i - cols]) next.set(k, k + 1);
+    if (x === cols - 1 || !cells[i + 1]) next.set(k + 1, k + stride + 1);
+    if (!cells[i + cols]) next.set(k + stride + 1, k + stride);
+    if (!x || !cells[i - 1]) next.set(k + stride, k);
+  }
+  const loops: Vector2[][] = [];
+  while (next.size) {
+    const first = next.keys().next().value!;
+    let k = first;
+    const raw: Vector2[] = [];
+    do {
+      const x = k % stride,
+        y = Math.floor(k / stride);
+      raw.push(
+        new Vector2(
+          ((2 * x) / cols - 1) * R,
+          y === 0
+            ? plate
+            : y === rows
+              ? lid(height)
+              : start + ((stops[x] - start) * (y - 1)) / (rows - 2),
+        ),
       );
-      faces.push(a, b, c, a, c, d);
-    };
-    quad(0, 2, 3, 1);
-    quad(4, 5, 7, 6);
-    if (!x || !cells[i - 1]) quad(0, 4, 6, 2);
-    if (x === cols - 1 || !cells[i + 1]) quad(1, 3, 7, 5);
-    if (!cells[i - cols]) quad(0, 1, 5, 4);
-    if (!cells[i + cols]) quad(2, 6, 7, 3);
+      const j = next.get(k);
+      if (j === undefined) throw Error("Open contour");
+      next.delete(k);
+      k = j;
+    } while (k !== first);
+    const fixed = (v: Vector2) =>
+      Math.abs(v.x) === R || v.y === plate || v.y === lid(height);
+    // Fair sampled outlines in the panel plane. Limit displacement to keep
+    // single-line features and lock both mounting bands and all miter joints.
+    let curve = raw;
+    for (let pass = 0; pass < (raw.length < 14 ? 2 : 8); pass++) {
+      curve = curve.map((v, i) => {
+        if (fixed(v)) return v;
+        const before = curve[(i + curve.length - 1) % curve.length],
+          after = curve[(i + 1) % curve.length];
+        const midpoint = before.clone().lerp(after, 0.5);
+        return v
+          .clone()
+          .lerp(midpoint, 0.5)
+          .sub(raw[i])
+          .clampLength(0, 0.33)
+          .add(raw[i]);
+      });
+    }
+    // Subdivide the corners once more before triangulating the two skins.
+    const rounded: Vector2[] = [];
+    curve.forEach((v, i) => {
+      if (fixed(v)) {
+        rounded.push(v);
+        return;
+      }
+      for (const dir of [-1, 1])
+        rounded.push(
+          v.clone().lerp(curve[(i + curve.length + dir) % curve.length], 0.25),
+        );
+    });
+    // Preserve the square joints while rounding short, tightly curved segments.
+    const smooth = rounded.flatMap((v, i) =>
+      fixed(v)
+        ? [v]
+        : [-1, 1].map((dir) =>
+            v
+              .clone()
+              .lerp(rounded[(i + rounded.length + dir) % rounded.length], 0.25),
+          ),
+    );
+    const clean: Vector2[] = [];
+    // Avoid long runs of collinear vertices and nearly zero area STL facets.
+    for (const v of smooth) {
+      while (clean.length >= 2) {
+        const a = clean[clean.length - 2],
+          b = clean[clean.length - 1];
+        const cross = (v.x - a.x) * (b.y - a.y) - (v.y - a.y) * (b.x - a.x);
+        if (Math.abs(cross) > 0.0002 * v.distanceTo(a)) break;
+        clean.pop();
+      }
+      clean.push(v);
+    }
+    loops.push(clean);
+  }
+  return loops.sort((a, b) => ShapeUtils.area(b) - ShapeUtils.area(a));
+}
+
+// Both skins share the same contour indexing. Scale every aperture about
+// the emitter, keeping the outside surface flush against the print bed.
+export function panelMesh(panel: Panel, height: number) {
+  const loops = contours(panel, height);
+  const points: number[] = [],
+    faces: number[] = [];
+  const count = loops.reduce((n, l) => n + l.length, 0);
+  for (const inner of [false, true]) {
+    const scale = inner ? 1 : outer / R;
+    const rings = loops.map((loop) =>
+      loop.map((v) => {
+        const y =
+          v.y === plate || v.y === lid(height)
+            ? v.y
+            : height + (v.y - height) * scale;
+        const pt = new Vector2(
+          Math.fround(v.x * scale),
+          Math.fround(y - plate),
+        );
+        points.push(pt.x, pt.y, inner ? thickness : 0);
+        return pt;
+      }),
+    );
+    let index = 0;
+    const edges = rings.flatMap((ring) => {
+      const start = index;
+      return ring.map((_, j) => [index++, start + ((j + 1) % ring.length)]);
+    });
+    for (const [a, b, c] of triangulate(
+      rings.flat().map((v) => [v.x, v.y]),
+      edges,
+      { exterior: false },
+    )) {
+      if (inner) faces.push(count + a, count + b, count + c);
+      else faces.push(c, b, a);
+    }
+  }
+  let base = 0;
+  for (const loop of loops) {
+    for (let i = 0; i < loop.length; i++) {
+      const a = base + i,
+        b = base + ((i + 1) % loop.length);
+      faces.push(a, b, b + count, a, b + count, a + count);
+    }
+    base += loop.length;
   }
   return { points, faces };
 }

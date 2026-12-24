@@ -23,6 +23,8 @@ import {
 import { Button } from "./components/ui/button";
 import { Slider } from "./components/ui/slider";
 import { Switch } from "./components/ui/switch";
+import { HD } from "./simulator";
+import { colors, gradient, exportPNG } from "./projection";
 import { N, outer } from "./geometry";
 import { CropDialog, drawCrop, initialCrop, type Source } from "./crop";
 import Generator from "./generate.worker.ts?worker&inline";
@@ -65,18 +67,24 @@ function Range({
     </div>
   );
 }
-const sample = { url: "./hanuman.png", name: "Hanuman.png" };
+const throne = new URLSearchParams(location.search).get("example") === "throne";
+const sample = throne
+  ? { url: "./throne.svg", name: "Throne.svg" }
+  : { url: "./hanuman.png", name: "Hanuman.png" };
 function App() {
+  const [led, setLed] = useState(colors[throne ? 2 : 0][1]);
   const [file, change] = useState<Source>(sample),
     [pending, select] = useState<Source>(),
-    [crop, setCrop] = useState(initialCrop),
+    [crop, setCrop] = useState(
+      throne ? { x: -0.028, y: -0.021, size: 89 } : initialCrop,
+    ),
     [stage, setStage] = useState("Preparing image…"),
     [overlap, setOverlap] = useState(0),
     [image, load] = useState<HTMLImageElement>(),
     [threshold, T] = useState(50),
     [inverse, I] = useState(false),
-    [heightMM, D] = useState(72),
-    [diameter, L] = useState(48),
+    [heightMM, D] = useState(throne ? 90 : 72),
+    [diameter, L] = useState(throne ? 55 : 48),
     [zoom, Z] = useState(100),
     [model, M] = useState(false),
     [split, P] = useState(false),
@@ -94,6 +102,7 @@ function App() {
     T(50);
     setCrop(initialCrop);
     I(false);
+    setLed(colors[0][1]);
     D(72);
     L(48);
     Z(100);
@@ -157,7 +166,7 @@ function App() {
           const { shadow, meshes, bridges, overlap } = data;
           canvas
             .current!.getContext("2d")!
-            .putImageData(new ImageData(shadow, N, N), 0, 0);
+            .putImageData(new ImageData(shadow, HD, HD), 0, 0);
           B(bridges);
           setOverlap(overlap);
           R(unpack(meshes));
@@ -192,11 +201,11 @@ function App() {
   useEffect(() => {
     if (!model || !result) return;
     try {
-      return render(view.current!, result, heightMM, zoom, split, cutaway);
+      return render(view.current!, result, heightMM, zoom, split, cutaway, led);
     } catch {
       G(true);
     }
-  }, [model, result, heightMM, zoom, split, cutaway]);
+  }, [model, result, heightMM, zoom, split, cutaway, led]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !pending && !dialog.current?.open) F(false);
@@ -321,6 +330,31 @@ function App() {
               <Sun />
               Light & projection
             </h2>
+            <div className="space-y-3">
+              <div className="row">
+                LED color <output>{led.toUpperCase()}</output>
+              </div>
+              <div className="swatches">
+                {colors.map(([name, value]) => (
+                  <button
+                    key={name}
+                    title={name}
+                    aria-label={name + " LED"}
+                    aria-pressed={led === value}
+                    style={{ background: value }}
+                    onClick={() => setLed(value)}
+                  />
+                ))}
+                <label title="Custom LED color">
+                  <input
+                    aria-label="Custom LED color"
+                    type="color"
+                    value={led}
+                    onChange={(e) => setLed(e.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
             <Range
               label="LED height above wall"
               value={heightMM}
@@ -382,12 +416,15 @@ function App() {
           >
             <div
               className="light"
-              style={{ visibility: result ? "visible" : "hidden" }}
+              style={{
+                visibility: result ? "visible" : "hidden",
+                background: gradient(led),
+              }}
             >
               <canvas
                 ref={canvas}
-                width={N}
-                height={N}
+                width={HD}
+                height={HD}
                 style={{ opacity: result ? 1 : 0 }}
               />
               {result && <div className="cover" title="Opaque front cover" />}
@@ -421,6 +458,15 @@ function App() {
               <Scan />
             </button>
           </div>
+          {!model && result && (
+            <button
+              className="split inside png"
+              onClick={() => exportPNG(canvas.current!, diameter * 10, led)}
+            >
+              <Download />
+              4K PNG
+            </button>
+          )}
           {model && (
             <button
               className="split inside"
