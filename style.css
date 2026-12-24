@@ -184,9 +184,7 @@ article {
 }
 .light {
   position: absolute;
-  width: 82cqmin;
-  border-radius: 50%;
-  overflow: hidden;
+  width: 90cqmin;
   aspect-ratio: 1;
   transform: scale(var(--scale));
   display: grid;
@@ -593,12 +591,10 @@ dialog::backdrop {
   aspect-ratio: 1;
   width: 100%;
   border-radius: 9px;
-  background: #171619;
+  background: #191719;
 }
 .draftDisc {
-  width: 94%;
-  border-radius: 50%;
-  overflow: hidden;
+  width: 100%;
 }
 .draftInfo {
   position: absolute;

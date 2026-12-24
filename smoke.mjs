@@ -1,6 +1,8 @@
 import { Mesh } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { assembly } from "./model.ts";
+import { gunzipSync } from "node:zlib";
+import { penumbra } from "./lighting.ts";
 import { HD, simulate } from "./simulator.ts";
 import { names } from "./geometry.ts";
 import { chromium } from "playwright";
@@ -209,31 +211,35 @@ try {
       ),
   );
   const simulated = simulate(assembly(reloaded, 72, false), 72, 480, HD);
-  const packed = await p.locator(".wall canvas").evaluate((c) => {
+  const expected = penumbra(simulated, 72, 480);
+  const packed = await p.locator(".wall canvas").evaluate(async (c) => {
     if (
       c.width !== 4096 ||
       c.height !== 4096 ||
       getComputedStyle(c).filter !== "none"
     )
-      throw Error("Expected sharp 4K mask");
+      throw Error("Expected native 4K mask");
     const rgba = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-    const rows = [];
-    for (let i = 3; i < rgba.length; i += 4 * c.width) {
-      let row = "";
-      for (let j = i; j < i + 4 * c.width; j += 32) {
-        let byte = 0;
-        for (let bit = 0; bit < 8; bit++)
-          if (rgba[j + 4 * bit]) byte |= 1 << bit;
-        row += String.fromCharCode(byte);
-      }
-      rows.push(row);
-    }
-    return btoa(rows.join(""));
+    const alpha = new Uint8Array(c.width * c.height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[4 * i + 3];
+    const gzip = new Blob([alpha])
+      .stream()
+      .pipeThrough(new CompressionStream("gzip"));
+    const bytes = new Uint8Array(await new Response(gzip).arrayBuffer());
+    const chunks = [];
+    for (let i = 0; i < bytes.length; i += 8192)
+      chunks.push(String.fromCharCode(...bytes.subarray(i, i + 8192)));
+    return btoa(chunks.join(""));
   });
-  const mask = Buffer.from(packed, "base64");
+  const mask = gunzipSync(Buffer.from(packed, "base64"));
+  assert.equal(mask.length, HD * HD);
   assert.ok(
-    simulated.every((v, i) => v === ((mask[i >> 3] >> (i & 7)) & 1)),
-    "reloaded STL should reproduce every 4K pixel",
+    mask.some((v) => v > 0 && v < 255),
+    "expected partially lit shadow edges",
+  );
+  assert.ok(
+    mask.equals(expected),
+    "reloaded STL should reproduce every 4K shadow opacity",
   );
   await p.getByText("Edit crop").click();
   await p.getByText("Reset crop").click();

@@ -246,7 +246,7 @@ export function CropDialog({
             <div
               className="draftDisc"
               style={{
-                background: gradient(led),
+                background: gradient(led, height, diameter * 10),
                 visibility:
                   bridges === undefined || problem ? "hidden" : "visible",
               }}

@@ -1,3 +1,4 @@
+import { penumbra, wallRGB } from "./lighting";
 import { projectionIssue } from "./validation";
 import { design, projectionLimits } from "./geometry";
 import { parts, assembly, type PackedMesh } from "./model";
@@ -45,12 +46,13 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     const detail = data.previewOnly
       ? blocked
       : simulate(assembly(items, height, false), height, diameter, HD);
+    const alpha = penumbra(detail, height, diameter);
     const shadow = new Uint8ClampedArray(detail.length * 4);
     for (let i = 0; i < detail.length; i++) {
-      shadow[4 * i] = 25;
-      shadow[4 * i + 1] = 23;
-      shadow[4 * i + 2] = 25;
-      shadow[4 * i + 3] = detail[i] * 255;
+      shadow[4 * i] = wallRGB[0];
+      shadow[4 * i + 1] = wallRGB[1];
+      shadow[4 * i + 2] = wallRGB[2];
+      shadow[4 * i + 3] = alpha[i];
     }
     if (data.previewOnly) {
       self.postMessage(

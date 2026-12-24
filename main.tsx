@@ -562,7 +562,7 @@ function App() {
               className="light"
               style={{
                 visibility: result ? "visible" : "hidden",
-                background: gradient(led),
+                background: gradient(led, shownHeight, shownDiameter * 10),
               }}
             >
               <canvas
@@ -615,7 +615,7 @@ function App() {
             <button
               className="split inside png"
               onClick={() =>
-                exportPNG(canvas.current!, shownDiameter * 10, led)
+                exportPNG(canvas.current!, shownDiameter * 10, led, shownHeight)
               }
             >
               <Download />
@@ -697,15 +697,17 @@ function App() {
         </h2>
         <p>
           The light passes through four patterned sides onto the same wall that
-          holds the box. The front cover hides the center. This point-source
-          preview includes the printed supports. Real LED size, beam pattern,
-          wall texture and reflections affect sharpness.
+          holds the box. The front cover hides the center. The preview assumes a
+          3 mm emitting area and estimates how the light fades and shadow edges
+          soften. Your LED beam, wall texture and reflections will affect the
+          result.
         </p>
         <p className="whitespace-pre-line">{instructions}</p>
         <p>
-          Shadow overlap divides the shared dark area by the total area dark in
-          either image. This includes added supports and excludes the covered
-          center and outer crop. Small details may be lost.
+          Shadow overlap uses the ideal point-source mask before softening. It
+          divides the shared dark area by the total area dark in either image.
+          This includes added supports and excludes the covered center and outer
+          crop. Small details may be lost.
         </p>
         <p>
           Mesh checks cover edge pairing, volume and panel connectivity. This

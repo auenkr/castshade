@@ -1,4 +1,5 @@
-import { outer } from "./geometry";
+import { outer } from "./geometry.ts";
+import { lightLevel, wallRGB } from "./lighting.ts";
 export const colors = [
   ["Warm white", "#ffcf8a"],
   ["White", "#fffaf4"],
@@ -7,25 +8,25 @@ export const colors = [
   ["Violet", "#be92ff"],
   ["Rose", "#ff7396"],
 ];
-export function stops(led: string) {
+export function stops(led: string, height: number, diameter: number) {
   const rgb = led
     .slice(1)
     .match(/../g)!
     .map((c) => parseInt(c, 16));
-  return [
-    [0, 1, 0.32],
-    [0.44, 1, 0.1],
-    [0.75, 0.78, 0],
-    [1, 0.42, 0],
-  ].map(([at, mix, white]) => {
-    const v = rgb.map((c) => Math.round(mix * (c + (255 - c) * white)));
-    return { at, color: "rgb(" + v.join(",") + ")" };
+  return Array.from({ length: 49 }, (_, i) => {
+    const at = i / 48;
+    const level = lightLevel(at, height, diameter);
+    const white = 0.23 * level * level;
+    const channels = rgb.map((v, j) =>
+      Math.round(wallRGB[j] + level * (v + (255 - v) * white - wallRGB[j])),
+    );
+    return { at, color: "rgb(" + channels.join(",") + ")" };
   });
 }
-export function gradient(led: string) {
+export function gradient(led: string, height: number, diameter: number) {
   return (
     "radial-gradient(closest-side," +
-    stops(led)
+    stops(led, height, diameter)
       .map((s) => s.color + " " + s.at * 100 + "%")
       .join(",") +
     ")"
@@ -35,6 +36,7 @@ export function exportPNG(
   mask: HTMLCanvasElement,
   diameter: number,
   led: string,
+  height: number,
 ) {
   const c = document.createElement("canvas");
   const size = mask.width,
@@ -45,10 +47,8 @@ export function exportPNG(
   ctx.fillStyle = "#191719";
   ctx.fillRect(0, 0, size, size);
   const lamp = ctx.createRadialGradient(mid, mid, 0, mid, mid, r);
-  stops(led).forEach((s) => lamp.addColorStop(s.at, s.color));
-  ctx.beginPath();
-  ctx.arc(mid, mid, r, 0, Math.PI * 2);
-  ctx.clip();
+  stops(led, height, diameter).forEach((s) => lamp.addColorStop(s.at, s.color));
+
   ctx.fillStyle = lamp;
   ctx.fillRect(0, 0, size, size);
   ctx.imageSmoothingQuality = "high";
