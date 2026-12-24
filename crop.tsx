@@ -9,7 +9,7 @@ import {
   type Artwork,
   type Prepared,
 } from "./analysis";
-import Draft from "./draft.worker?worker&inline";
+import Draft from "./generate.worker?worker&inline";
 import { gradient } from "./projection";
 import { Switch } from "./components/ui/switch";
 import { N, outer } from "./geometry";
@@ -72,7 +72,7 @@ export function CropDialog({
   const hidden = excludedWidth(height) / 10;
   const area = Math.PI * (diameter / 2) ** 2 - hidden ** 2;
   const tryAlternative = useRef(!current);
-  const size = 480;
+  const size = N;
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
@@ -128,6 +128,7 @@ export function CropDialog({
         fail("Could not create a preview. Try another image.");
       };
       worker.onmessage = ({ data }) => {
+        if (data.stage) return;
         worker?.terminate();
         if (
           tryAlternative.current &&
@@ -150,7 +151,14 @@ export function CropDialog({
         report(data.bridges);
       };
       worker.postMessage(
-        { pixels, height, diameter: diameter * 10, settings, size },
+        {
+          pixels,
+          height,
+          diameter: diameter * 10,
+          threshold: settings.threshold * 2.55,
+          invert: settings.inverse,
+          previewOnly: true,
+        },
         [pixels.buffer],
       );
     }, 90);
@@ -251,7 +259,7 @@ export function CropDialog({
             </div>
             {busy && (
               <div role="status" className="draftInfo">
-                {art ? "Updating…" : "Analyzing image…"}
+                {art ? "Checking the box…" : "Analyzing image…"}
               </div>
             )}
             {problem && (

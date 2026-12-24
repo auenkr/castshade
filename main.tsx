@@ -31,10 +31,17 @@ import {
   type Artwork,
   type Mode,
 } from "./analysis";
-import { HD } from "./simulator";
+import { projectionIssue } from "./validation";
+import { HD, excludedWidth } from "./simulator";
 import { colors, gradient, exportPNG } from "./projection";
-import { N, outer } from "./geometry";
-import { CropDialog, drawCrop, initialCrop, type Source } from "./crop";
+import { N, outer, lid, plate } from "./geometry";
+import {
+  CropDialog,
+  drawCrop,
+  initialCrop,
+  type Source,
+  type Crop,
+} from "./crop";
 import Generator from "./generate.worker.ts?worker&inline";
 import type { Response as GenerationResponse } from "./generate.worker";
 import { unpack, parts, render, download, guide } from "./model";
@@ -42,6 +49,7 @@ import "@fontsource-variable/inter";
 import "./style.css";
 
 function Range({
+  description,
   label,
   value,
   set,
@@ -49,6 +57,7 @@ function Range({
   max,
   unit,
 }: {
+  description?: string;
   label: string;
   value: number;
   set: (v: number) => void;
@@ -67,11 +76,13 @@ function Range({
       </div>
       <Slider
         aria-label={label}
-        min={min}
+        min={min === max ? max - 1 : min}
+        disabled={min === max}
         max={max}
         value={[value]}
         onValueChange={(v) => set(v[0])}
       />
+      {description && <p className="settingHelp">{description}</p>}
     </div>
   );
 }
@@ -79,43 +90,80 @@ const throne = new URLSearchParams(location.search).get("example") === "throne";
 const sample = throne
   ? { url: "./throne.svg", name: "Throne.svg" }
   : { url: "./hanuman.png", name: "Hanuman.png" };
+type Selection = {
+  file: Source;
+  image?: Artwork;
+  prepared?: Prepared;
+  mode: Mode;
+  threshold: number;
+  inverse: boolean;
+  crop: Crop;
+  heightMM: number;
+  diameter: number;
+};
+type Verified = {
+  limits: { minHeight: number; minDiameter: number };
+  selection: Selection;
+  items: ReturnType<typeof parts>;
+  overlap: number;
+  bridges: number;
+};
 function App() {
   const [led, setLed] = useState(colors[throne ? 2 : 0][1]);
-  const [file, change] = useState<Source>(sample),
-    [pending, select] = useState<Source>(),
-    [crop, setCrop] = useState(
-      throne ? { x: -0.028, y: -0.021, size: 89 } : initialCrop,
-    ),
+  const [choice, choose] = useState<Selection>({
+    file: sample,
+    mode: "tones",
+    threshold: 50,
+    inverse: false,
+    crop: throne ? { x: -0.028, y: -0.021, size: 89 } : initialCrop,
+    heightMM: throne ? 90 : 72,
+    diameter: throne ? 55 : 48,
+  });
+  const [verified, commit] = useState<Verified>();
+  const {
+    file,
+    image,
+    prepared,
+    mode,
+    crop,
+    threshold,
+    inverse,
+    heightMM,
+    diameter,
+  } = choice;
+  const result = verified?.items;
+  const { diameter: shownDiameter, heightMM: shownHeight } =
+    verified?.selection ?? choice;
+  const overlap = verified?.overlap ?? 0,
+    bridges = verified?.bridges ?? 0;
+  const [pending, select] = useState<Source>(),
     [stage, setStage] = useState("Preparing image…"),
-    [overlap, setOverlap] = useState(0),
-    [image, load] = useState<Artwork>(),
-    [prepared, remember] = useState<Prepared>(),
-    [mode, setMode] = useState<Mode>("tones"),
     [pasteHint, hint] = useState(""),
-    [threshold, T] = useState(50),
-    [inverse, I] = useState(false),
-    [heightMM, D] = useState(throne ? 90 : 72),
-    [diameter, L] = useState(throne ? 55 : 48),
     [zoom, Z] = useState(100),
     [model, M] = useState(false),
     [split, P] = useState(false),
     [cutaway, setCutaway] = useState(false),
     [full, F] = useState(false);
-  const [result, R] = useState<ReturnType<typeof parts>>(),
-    [error, E] = useState(""),
-    [bridges, B] = useState(0),
+  const [error, E] = useState(""),
     [gpu, G] = useState(false);
+  const checking = choice !== verified?.selection && !error;
+  function propose(changes: Partial<Selection>) {
+    E("");
+    choose((previous) => ({ ...previous, ...changes }));
+  }
   const canvas = useRef<HTMLCanvasElement>(null),
     view = useRef<HTMLDivElement>(null),
     input = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   function reset() {
-    T(50);
-    setCrop(initialCrop);
-    I(false);
+    propose({
+      threshold: 50,
+      crop: initialCrop,
+      inverse: false,
+      heightMM: 72,
+      diameter: 48,
+    });
     setLed(colors[0][1]);
-    D(72);
-    L(48);
     Z(100);
     P(false);
     setCutaway(false);
@@ -126,7 +174,6 @@ function App() {
       hint("Choose a browser-readable image up to 32 MB.");
       return;
     }
-    if (pending && pending !== file) URL.revokeObjectURL(pending.url);
     hint("");
     select({ name: f.name || "Pasted image", url: URL.createObjectURL(f) });
   }
@@ -164,52 +211,79 @@ function App() {
     }
   }
   function cancelCrop() {
-    if (pending && pending !== file) URL.revokeObjectURL(pending.url);
     select(undefined);
   }
   useEffect(() => {
-    if (file !== sample) return () => URL.revokeObjectURL(file.url);
     const im = new Image();
-    im.onload = () => load(im);
-    im.onerror = () => E("Cannot read sample image.");
-    im.src = file.url;
+    im.onload = () =>
+      choose((current) =>
+        current.file === sample && !current.image
+          ? { ...current, image: im }
+          : current,
+      );
+    im.onerror = () => E("Cannot read the sample. Choose an image to start.");
+    im.src = sample.url;
     return () => {
       im.onload = im.onerror = null;
     };
-  }, [file]);
+  }, []);
+  // Keep the last verified image alive until its replacement passes the
+  // mesh and optical checks. A rejected proposal can then be undone intact.
+  const activeFiles = useRef(new Set<Source>());
   useEffect(() => {
-    if (!image) return;
-    R(undefined);
-    E("");
-    setStage("Generating four side panels…");
-    let worker: Worker | undefined;
+    const next = new Set(
+      [file, verified?.selection.file, pending].filter((f): f is Source => !!f),
+    );
+    for (const f of activeFiles.current)
+      if (f !== sample && !next.has(f)) URL.revokeObjectURL(f.url);
+    activeFiles.current = next;
+  }, [file, verified, pending]);
+  useEffect(() => {
+    if (!image || choice === verified?.selection) return;
+    setStage("Checking projection…");
+    let worker: Worker | undefined,
+      active = true;
+    function reject(message: string) {
+      if (!active) return;
+      worker?.terminate();
+      if (verified) choose(verified.selection);
+      E(message);
+    }
     const timer = setTimeout(() => {
       try {
         const c = document.createElement("canvas");
         c.width = c.height = N;
         const pixels = drawCrop(c, image, crop).getImageData(0, 0, N, N).data;
         worker = new Generator();
-        worker.onerror = () => {
-          E("Generation failed. Try a simpler image.");
-          worker?.terminate();
-        };
+        worker.onerror = () =>
+          reject("Could not check this change. Try a simpler crop.");
         worker.onmessage = ({ data }: MessageEvent<GenerationResponse>) => {
+          if (!active) return;
           if ("stage" in data) {
             setStage(data.stage);
             return;
           }
           worker?.terminate();
           if ("error" in data) {
-            E(data.error);
+            reject(data.error);
             return;
           }
-          const { shadow, meshes, bridges, overlap } = data;
-          canvas
-            .current!.getContext("2d")!
-            .putImageData(new ImageData(shadow, HD, HD), 0, 0);
-          B(bridges);
-          setOverlap(overlap);
-          R(unpack(meshes));
+          try {
+            const items = unpack(data.meshes);
+            canvas
+              .current!.getContext("2d")!
+              .putImageData(new ImageData(data.shadow, HD, HD), 0, 0);
+            commit({
+              selection: choice,
+              limits: data.limits,
+              items,
+              bridges: data.bridges,
+              overlap: data.overlap,
+            });
+            E("");
+          } catch (e) {
+            reject(projectionIssue(e));
+          }
         };
         worker.postMessage(
           {
@@ -222,14 +296,15 @@ function App() {
           [pixels.buffer],
         );
       } catch (e) {
-        E((e as Error).message);
+        reject(projectionIssue(e));
       }
-    }, 90);
+    }, 120);
     return () => {
+      active = false;
       clearTimeout(timer);
       worker?.terminate();
     };
-  }, [image, threshold, crop, inverse, heightMM, diameter]);
+  }, [choice, verified]);
   useEffect(
     () => () =>
       result?.forEach((p) => {
@@ -241,11 +316,19 @@ function App() {
   useEffect(() => {
     if (!model || !result) return;
     try {
-      return render(view.current!, result, heightMM, zoom, split, cutaway, led);
+      return render(
+        view.current!,
+        result,
+        shownHeight,
+        zoom,
+        split,
+        cutaway,
+        led,
+      );
     } catch {
       G(true);
     }
-  }, [model, result, heightMM, zoom, split, cutaway, led]);
+  }, [model, result, shownHeight, zoom, split, cutaway, led]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !pending && !dialog.current?.open) F(false);
@@ -253,7 +336,8 @@ function App() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [pending]);
-  const instructions = guide(heightMM, diameter * 10);
+  const limits = verified?.limits ?? { minHeight: 60, minDiameter: 32 };
+  const instructions = guide(shownHeight, shownDiameter * 10);
   return (
     <div
       className="app"
@@ -287,7 +371,7 @@ function App() {
             <span>Assembly guide</span>
           </button>
           <Button
-            disabled={!result}
+            disabled={!result || checking}
             onClick={() => result && download(result, instructions)}
             className="h-10 px-5 rounded-lg font-semibold"
           >
@@ -359,7 +443,7 @@ function App() {
             <Range
               label="Threshold"
               value={threshold}
-              set={T}
+              set={(threshold) => propose({ threshold })}
               unit="%"
               min={1}
               max={99}
@@ -367,7 +451,7 @@ function App() {
             <Range
               label="Image scale"
               value={crop.size}
-              set={(size) => setCrop({ ...crop, size })}
+              set={(size) => propose({ crop: { ...crop, size } })}
               unit="%"
               min={20}
               max={300}
@@ -377,7 +461,7 @@ function App() {
               <Switch
                 aria-label="Invert shadow"
                 checked={inverse}
-                onCheckedChange={I}
+                onCheckedChange={(inverse) => propose({ inverse })}
               />
             </div>
           </section>
@@ -412,24 +496,28 @@ function App() {
               </div>
             </div>
             <Range
-              label="LED height above wall"
+              label="LED distance from wall"
+              description={`Distance to the LED center. The box will be ${(lid(heightMM) + plate).toFixed(1)} mm deep.${limits.minHeight > 60 ? ` This crop needs at least ${limits.minHeight} mm.` : ""}`}
               value={heightMM}
-              set={D}
+              set={(heightMM) => propose({ heightMM })}
               unit=" mm"
-              min={60}
+              min={Math.min(limits.minHeight, heightMM)}
               max={90}
             />
             <Range
               label="Projection diameter"
+              description={`Width of the light circle, scaled to fit this preview. The box blocks ${(excludedWidth(heightMM) / 10).toFixed(1)} cm at the center.${limits.minDiameter > 32 ? ` This crop needs at least ${limits.minDiameter} cm.` : ""}`}
               value={diameter}
-              set={L}
+              set={(diameter) => propose({ diameter })}
               unit=" cm"
-              min={32}
+              min={Math.min(limits.minDiameter, diameter)}
               max={64}
             />
           </section>
-          <div className="status">
-            {result ? (
+          <div className="status" aria-live="polite">
+            {checking ? (
+              stage
+            ) : result ? (
               <>
                 <CheckCircle2 size={17} />
                 Mesh verified
@@ -466,7 +554,7 @@ function App() {
               {
                 display: model ? "none" : "grid",
                 "--scale": zoom / 100,
-                "--box": ((2 * outer) / (diameter * 10)) * 100 + "%",
+                "--box": ((2 * outer) / (shownDiameter * 10)) * 100 + "%",
               } as CSSProperties
             }
           >
@@ -489,6 +577,15 @@ function App() {
           {model && <div className="model" ref={view} />}
           {model && gpu && (
             <p className="notice">Enable WebGL to inspect the mesh.</p>
+          )}
+          {result && checking && <div className="validationNote">{stage}</div>}
+          {result && error && (
+            <div className="validationNote rejected" role="alert">
+              <span>{error} Kept the last valid design.</span>
+              <button aria-label="Dismiss message" onClick={() => E("")}>
+                <X />
+              </button>
+            </div>
           )}
           {!result && (
             <p role="status" className="notice">
@@ -517,7 +614,9 @@ function App() {
           {!model && result && (
             <button
               className="split inside png"
-              onClick={() => exportPNG(canvas.current!, diameter * 10, led)}
+              onClick={() =>
+                exportPNG(canvas.current!, shownDiameter * 10, led)
+              }
             >
               <Download />
               4K PNG
@@ -550,7 +649,7 @@ function App() {
             </button>
           ) : (
             <div className="measure">
-              Ø {diameter} cm{" "}
+              Ø {shownDiameter} cm{" "}
               {result && (
                 <span title="Intersection over union of selected and simulated shadows in the usable area">
                   {" "}
@@ -573,13 +672,13 @@ function App() {
           height={heightMM}
           onCancel={cancelCrop}
           onApply={(selected, art, settings) => {
-            T(settings.threshold);
-            I(settings.inverse);
-            setMode(settings.mode);
-            remember(art);
-            change(pending);
-            load(sourceFor(art, settings));
-            setCrop(selected);
+            propose({
+              ...settings,
+              prepared: art,
+              file: pending,
+              image: sourceFor(art, settings),
+              crop: selected,
+            });
             select(undefined);
             M(false);
             P(false);

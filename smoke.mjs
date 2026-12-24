@@ -44,6 +44,45 @@ try {
   await p.screenshot({ path: join(dir, "sample.png") });
   await p.context().setOffline(true);
   const original = await save("sample");
+  // Reproduce the screenshot and the 32 cm setting using actual slider events.
+  const scale = p.locator('aside [aria-label="Image scale"]');
+  const diameter = p.locator(
+    'aside [aria-label="Projection diameter"] [role=slider]',
+  );
+  const height = p.locator(
+    'aside [aria-label="LED distance from wall"] [role=slider]',
+  );
+  const bar = await scale.boundingBox();
+  await p.mouse.click(
+    bar.x + (bar.width * (288 - 20)) / 280,
+    bar.y + bar.height / 2,
+  );
+  await verified.waitFor();
+  assert.equal(
+    await scale.locator("[role=slider]").getAttribute("aria-valuenow"),
+    "288",
+  );
+  assert.equal(await p.locator(".rejected").count(), 0);
+  await diameter.press("Home");
+  assert.equal(await p.locator(".light").isVisible(), true);
+  await verified.waitFor();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "32");
+  assert.match(await p.locator(".measure").innerText(), /32 cm/);
+  assert.doesNotMatch(
+    await p.locator("body").innerText(),
+    /Degenerate face|Duplicate edge/,
+  );
+  const small = await save("32cm");
+  assert.match(new TextDecoder().decode(small["Assembly.txt"]), /32 cm/);
+  await height.press("End");
+  await diameter.press("End");
+  await verified.waitFor();
+  assert.equal(await height.getAttribute("aria-valuenow"), "90");
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "64");
+  assert.match(await p.locator(".settingHelp").first().innerText(), /101.4 mm/);
+  await p.getByTitle("Reset settings").click();
+  await verified.waitFor();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "48");
   const light = p.locator(".light");
   const warm = await light.evaluate(
     (el) => getComputedStyle(el).backgroundImage,
@@ -200,12 +239,40 @@ try {
   await p.getByText("Reset crop").click();
   await generate.click();
   await verified.waitFor();
+  await scale.scrollIntoViewIfNeeded();
+  const smallBar = await scale.boundingBox();
+  await p.mouse.click(
+    smallBar.x + (smallBar.width * (42 - 20)) / 280,
+    smallBar.y + smallBar.height / 2,
+  );
+  await verified.waitFor();
+  assert.ok(Number(await diameter.getAttribute("aria-valuemin")) > 32);
+  await scale.locator("[role=slider]").press("Home");
+  await p.getByText(/Kept the last valid design/).waitFor();
+  assert.equal(
+    await scale.locator("[role=slider]").getAttribute("aria-valuenow"),
+    "42",
+  );
+  await p.getByLabel("Dismiss message").click();
+  const lastValid = await save("before-rejection");
+  const beforeMask = await p
+    .locator(".wall canvas")
+    .evaluate((el) => el.toDataURL().slice(-1200));
   await p.getByRole("switch").click();
-  await p
-    .getByText(/No contrast/)
-    .first()
-    .waitFor();
-  assert.equal(await p.getByText("Export STL").isEnabled(), false);
+  await p.getByText(/Kept the last valid design/).waitFor();
+  assert.equal(
+    await p.getByRole("switch").getAttribute("aria-checked"),
+    "false",
+  );
+  assert.equal(await p.getByText("Export STL").isEnabled(), true);
+  assert.equal(
+    await p
+      .locator(".wall canvas")
+      .evaluate((el) => el.toDataURL().slice(-1200)),
+    beforeMask,
+  );
+  const after = await save("after-rejection");
+  assert.deepEqual(after, lastValid);
   await upload.setInputFiles({
     ...fixture,
     name: "blank.svg",

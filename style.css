@@ -692,3 +692,71 @@ dialog::backdrop {
     padding: 5px;
   }
 }
+.settingHelp {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #b7b7c0;
+  margin: 14px 0 0;
+}
+.validationNote {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 88px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 90%;
+  width: max-content;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 9px 14px;
+  background: #171719ef;
+  color: #f0eff1;
+  border-radius: 9px;
+  border: 1px solid #ffffff24;
+  box-shadow: 0 2px 12px #0002;
+}
+.validationNote.rejected {
+  color: var(--color-primary);
+  max-width: min(90%, 450px);
+}
+@media (max-width: 740px) {
+  .validationNote {
+    top: 60px;
+  }
+}
+@media (min-width: 741px) and (max-height: 1000px) {
+  aside section {
+    padding: 16px 22px;
+    gap: 16px;
+  }
+  .sourceEdit {
+    margin-top: 0;
+  }
+  .status {
+    padding: 13px 22px;
+  }
+  .source img {
+    height: 56px;
+    width: 53px;
+  }
+  .settingHelp {
+    margin-top: 11px;
+    line-height: 1.4;
+  }
+}
+@media (min-width: 741px) and (max-height: 830px) {
+  aside section {
+    padding: 12px 22px;
+    gap: 13px;
+  }
+  aside .source {
+    padding: 9px;
+  }
+  .source img {
+    height: 49px;
+    width: 46px;
+  }
+}

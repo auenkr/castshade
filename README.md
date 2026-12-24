@@ -8,7 +8,15 @@ Use Node 24 and pnpm 12.11.2. Run `pnpm install --frozen-lockfile`, then `pnpm d
 
 The review dialog shows the source beside an estimate of the wall projection. **Subject** suggests a foreground cutout for photos using the bundled U²-Net small model. **Silhouette** uses a transparent image’s alpha channel. **Contrast** chooses a brightness threshold from the image histogram and estimates whether the background is dark. Switch methods, adjust the threshold or invert the result before confirming. Busy photos, tiny subjects and low contrast can give poor results. Blank and unprojectable selections block generation.
 
-The quick preview uses the side panel grid and its structural bridges. The final 4K simulation uses the smoothed printable meshes, so small details may change. Automatic subject extraction runs locally in an ONNX Runtime WebAssembly worker. The model and runtime load from the same site (about 20 MB total). Contrast processing is available if the model fails to load. Images and clipboard contents stay on the device. See the [model notice](public/models/NOTICE.txt) and [Apache 2.0 license](public/models/LICENSE.txt).
+The crop preview checks all seven printable meshes and simulates their projection at 800 × 800 before enabling generation. The final preview simulates those meshes at 4096 × 4096. Automatic subject extraction runs locally in an ONNX Runtime WebAssembly worker. The model and runtime load from the same site (about 20 MB total). Contrast processing is available if the model fails to load. Images and clipboard contents stay on the device. See the [model notice](public/models/NOTICE.txt) and [Apache 2.0 license](public/models/LICENSE.txt).
+
+## Light and projection settings
+
+**LED distance from wall** sets the perpendicular distance between the mounting wall and the emitting point. This changes the post, box depth and panel cuts. At 72 mm the box is 83.4 mm deep.
+
+**Projection diameter** sets the intended width of the light circle on that same wall. A 32 cm circle extends 16 cm from the center. The preview automatically fits the circle to the screen. At 72 mm the central blocked square is about 10.5 cm across, so it occupies a larger fraction of a smaller projection. Changing these dimensions requires printing the updated parts.
+
+The editor limits the sliders when the entire light or dark region would be hidden. Each proposed setting must also pass mesh and simulated shadow checks. While checking, the previous verified shadow stays visible. If the change fails, the controls and exports return to the last verified design.
 
 ## Physical layout
 

@@ -192,3 +192,35 @@ test("reloaded STL shadows reproduce the selected pixels and detect a rotated as
     }
   }
 });
+
+import { projectionLimits } from "./geometry.ts";
+import { projectionIssue } from "./validation.ts";
+test("physical limits tighten only when the box can obscure the whole silhouette", () => {
+  const small = white.slice();
+  for (let y = 370; y < 430; y++)
+    for (let x = 300; x < 500; x++) {
+      const i = (y * N + x) * 4;
+      small.fill(0, i, i + 3);
+    }
+  assert.deepEqual(projectionLimits(small, 128, false, 72, 480), {
+    minDiameter: 42,
+    minHeight: 60,
+  });
+  assert.deepEqual(projectionLimits(small, 128, false, 72, 420), {
+    minDiameter: 42,
+    minHeight: 70,
+  });
+  assert.throws(() => design(small, 128, false, 72, 410), /No contrast/);
+  assert.throws(() => design(small, 128, false, 68, 420), /No contrast/);
+  assert.deepEqual(projectionLimits(art, 128, false, 72, 480), {
+    minDiameter: 32,
+    minHeight: 60,
+  });
+});
+test("mesh diagnostics do not leak triangle numbers into the editor", () => {
+  const msg = projectionIssue(
+    new Error("Degenerate face [305,303,302,20.60009765625]"),
+  );
+  assert.doesNotMatch(msg, /Degenerate|305|20\.60/);
+  assert.match(msg, /scale/);
+});

@@ -87,6 +87,16 @@ export function connect(cells: Uint8Array) {
   }
 }
 
+function isDark(
+  pixels: Uint8ClampedArray,
+  i: number,
+  threshold: number,
+  invert: boolean,
+) {
+  const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+  return pixels[i + 3] >= 128 && lum < threshold !== invert;
+}
+
 export function design(
   pixels: Uint8ClampedArray,
   threshold: number,
@@ -124,9 +134,7 @@ export function design(
 
         const i =
           4 * (Math.floor((0.5 - v) * N) * N + Math.floor((0.5 + u) * N));
-        const lum =
-          0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
-        if (pixels[i + 3] >= 128 && lum < threshold !== invert) dark++;
+        if (isDark(pixels, i, threshold, invert)) dark++;
         else {
           open++;
           cells[y * cols + x] = 0;
@@ -304,4 +312,39 @@ export function panelMesh(panel: Panel, height: number) {
     base += loop.length;
   }
   return { points, faces };
+}
+
+// Both a dark pixel and a light pixel must reach past the rear glue band.
+// Use the far edge of each pixel so this fast bound only rules out settings
+// that cannot work. The actual panel and ray checks still decide acceptance.
+export function projectionLimits(
+  pixels: Uint8ClampedArray,
+  threshold: number,
+  invert: boolean,
+  height: number,
+  diameter: number,
+) {
+  let dark = 0,
+    light = 0;
+  for (let y = 0; y < N; y++) {
+    const dy = Math.abs(y + 0.5 - N / 2) - 0.5;
+    for (let x = 0; x < N; x++) {
+      const dx = Math.abs(x + 0.5 - N / 2) - 0.5;
+      if (dx * dx + dy * dy > (N * N) / 4) continue;
+      const reach = (Math.max(dx, dy) + 1) / N;
+      const i = (y * N + x) * 4;
+      if (isDark(pixels, i, threshold, invert)) dark = Math.max(dark, reach);
+      else light = Math.max(light, reach);
+    }
+  }
+  const edge = Math.min(dark, light),
+    r = edge * diameter;
+  return {
+    minDiameter: Math.max(
+      32,
+      Math.ceil((R * height) / ((height - start) * edge * 10)),
+    ),
+    minHeight:
+      r <= R ? Infinity : Math.max(60, Math.ceil((start * r) / (r - R))),
+  };
 }
