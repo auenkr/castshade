@@ -16,7 +16,10 @@ body {
 }
 button {
   cursor: pointer;
-  transition: 0.15s;
+  transition:
+    filter 0.15s,
+    background-color 0.15s,
+    color 0.15s;
 }
 button:hover {
   filter: brightness(1.17);

@@ -1,3 +1,4 @@
+import { mount, mountingTemplate, wallPlate } from "./wallPlate.ts";
 import { ledSpec, stackDepth } from "./led.ts";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
@@ -63,28 +64,14 @@ export function validateMesh(g: T.BufferGeometry) {
     if (!edges.has((key % pos.count) * pos.count + Math.floor(key / pos.count)))
       throw Error("Unclosed surface");
 }
-function hardware(post: boolean, height: number) {
+function wireTube(height: number) {
   const shape = new T.Shape();
-  if (post) shape.absarc(0, 0, 4, 0, Math.PI * 2, false);
-  else {
-    shape.moveTo(-outer, -outer);
-    shape.lineTo(outer, -outer);
-    shape.lineTo(outer, outer);
-    shape.lineTo(-outer, outer);
-    shape.closePath();
-  }
-  function hole(x: number, r: number) {
-    const p = new T.Path();
-    p.absarc(x, 0, r, 0, Math.PI * 2, true);
-    shape.holes.push(p);
-  }
-  if (post) hole(0, 2.5);
-  if (!post) {
-    hole(-mountSpacing / 2, 2.2);
-    hole(mountSpacing / 2, 2.2);
-  }
+  shape.absarc(0, 0, 4, 0, Math.PI * 2, false);
+  const bore = new T.Path();
+  bore.absarc(0, 0, 2.5, 0, Math.PI * 2, true);
+  shape.holes.push(bore);
   const g = new T.ExtrudeGeometry(shape, {
-    depth: post ? lid(height) - height - stackDepth : plate,
+    depth: lid(height) - height - stackDepth,
     bevelEnabled: false,
     curveSegments: 32,
   });
@@ -162,8 +149,8 @@ function frontCover() {
 }
 export function parts(d: Design) {
   const items = [
-    hardware(false, d.height),
-    hardware(true, d.height),
+    wallPlate(),
+    wireTube(d.height),
     frontCover(),
     ...d.panels.map((p) => {
       const { points, faces } = panelMesh(p, d.height);
@@ -208,15 +195,15 @@ export function boxDimensions(height: number) {
 export function guide(height: number, diameter: number) {
   return `Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
-1. Print seven parts in mm as supplied (front cover groove up) using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin bridges and sloped cuts in your slicer. Keep the four panels labeled as you remove them.
+1. Print seven parts in mm as supplied (wall plate rim up, cover groove up) using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin bridges and sloped cuts in your slicer. Keep the four panels labeled as you remove them.
 
-2. Seat the rear plate flush against the wall with suitable fixings through the two Ø4.4 mm holes, ${mountSpacing} mm apart. Check for hidden utilities before drilling.
+2. Print Wall template.svg at 100% and verify its 20 mm scale. Test the wall plate before assembly. Use two level pan-head screws ${mountSpacing} mm apart with anchors appropriate to the wall and load. Check for hidden utilities before drilling. Use 3.5–4 mm shanks and 7–8.5 mm heads. Start with ${(plate + 0.2).toFixed(1)} mm under each head and adjust for a snug fit. With the rim facing the room, fit the lower Ø${mount.entry} mm openings over the heads and slide down ${mount.travel} mm into the ${mount.slot} mm slots. Verify both heads engage. Lift to remove before bonding.
 
 3. Use one ${ledSpec.part} white LED on a separate Ø10 × 1 mm round PCB with rear contacts inside the Ø5 mm bore. Use the manufacturer footprint (two 0.8 × 0.8 mm pads with 0.85 mm gap). Center the LED horizontally, long axis left to right. Solder the LED and leads before mounting. Use an external regulated 20 mA constant-current LED driver with suitable voltage compliance (3.3 V typical, 4 V maximum forward drop at 20 mA). Observe polarity. Never connect directly to 5 V or mains.
 
 Glue the PCB back to one end of the Ø8 × ${(lid(height) - height - stackDepth).toFixed(2)} mm tube. Feed two fine insulated leads (each ≤0.6 mm OD) through the bore. Lay them in the 2 × 1.2 mm inner cover groove, exiting at the top edge. Center the tube over the groove start and bond it to the inside of the cover. The LED lens must face the wall, ${height} mm from it. Check the spacing before bonding and keep glue off the lens. Provide strain relief and seal the cable exit against light leaks.
 
-4. Looking at the wall, fit Top, Right, Bottom and Left clockwise. The print-bed face goes outside. The narrow solid band at print Y = 0 meets the wall plate. The wide solid band meets the front cover. Dry-fit the 45° corners, tape and test coverage and temperature in the dark, then bond the edges. Secure the opaque cover after checking alignment. Avoid adhesive in the openings.
+4. Looking at the wall, fit Top, Right, Bottom and Left clockwise. The print-bed face goes outside. Fit the narrow solid band at print Y = 0 around the ${mount.rimHeight} mm raised rim, with the wide keyhole openings at the bottom. Seat all four edges flat on the plate. Bond them after the dry fit. The wide solid band meets the front cover. Dry-fit the 45° corners, tape and test coverage and temperature in the dark, then bond the edges. Secure the opaque cover after checking alignment. Avoid adhesive in the openings. After the adhesive cures, hang the box and check both screws are seated. Leave cable slack for removal.
 
 5. Print Front artwork.png at ${2 * outer} × ${2 * outer} mm on adhesive paper. Apply it to the smooth outside face with the wire exit at the top. The STL stays opaque and carries no color.`;
 }
@@ -227,6 +214,7 @@ export function archive(
 ) {
   const files: Record<string, Uint8Array> = {
     "Assembly.txt": strToU8(instructions),
+    "Wall template.svg": strToU8(mountingTemplate()),
   };
   if (artwork) files["Front artwork.png"] = artwork;
   for (const item of items) {

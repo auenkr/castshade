@@ -30,7 +30,11 @@ The editor limits the sliders when the entire light or dark region would be hidd
 
 ## Physical layout
 
-The box sits flush against the target wall. Two mounting holes spaced 32 mm apart accept suitable wall fixings. The hollow post is bonded to the inside of the front cover. Two insulated leads pass through its 5 mm bore and exit at the top through a 2 × 1.2 mm groove. Print the cover with the groove up. This puts all the wiring behind the emitting surface. See the [dimension drawing](example/Box-dimensions.svg).
+The 60 × 60 × 2.4 mm back plate has a 3 mm raised alignment rim with 0.35 mm clearance per side. Print the flat wall face down. Dry-fit the four side panels around the rim and bond them to the plate with the larger ends of the keyholes pointing down.
+
+Print the [wall template](example/Wall-template.svg) at 100% and measure the 20 mm scale before marking the screw centers. Use two level pan-head screws 32 mm apart with 3.5–4 mm shanks, 7–8.5 mm heads and fixings rated for the actual load and wall type. Start with 2.6 mm clearance under each head. Test the plate before bonding. Fit both heads through the 9.6 mm openings and lower the box 10 mm into the 4.6 mm slots. Adjust the screws for a snug fit. Leave clearance above the box and slack in the power cable so the complete assembly can lift off. These dimensions describe nominal fit only. The plate has no load rating or anti-lift latch.
+
+The Kingbright LED stays centered horizontally and vertically on the front cover. The editor selects the distance from the wall for the chosen image and diameter. The hollow post is bonded to the inside of the front cover. Two insulated leads pass through its 5 mm bore and exit at the top through a 2 × 1.2 mm groove. Print the cover with the groove up. This puts all the wiring behind the emitting surface. See the [dimension drawing](example/Box-dimensions.svg).
 
 Use one white [Kingbright APT1608QWF/D](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608QWF-D.pdf) facing the wall, with the long axis horizontal. The design assumes a separate round PCB, 10 mm in diameter and 1 mm thick, with rear contacts within the bore. The 7.25 mm post, 1 mm board and 0.75 mm package place the lens 9 mm behind the inside face of the cover. Check your actual stack including solder and glue before final assembly. Use an external 20 mA constant-current driver and keep mains power outside the box. The LED is rated at a typical 250 mcd at 20 mA. A dark room is essential.
 

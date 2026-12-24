@@ -5,7 +5,7 @@
 <style>text{font:14px system-ui,sans-serif;fill:#213949}.title{font-size:17px;font-weight:650}.dim{fill:#176582;font-weight:700}.line{stroke:#176582;stroke-width:1.25;marker-start:url(#a);marker-end:url(#a)}.ext{fill:none;stroke:#7199a9;stroke-width:1}.fine{font-size:13px}.note{font-size:14px;fill:#435d6c}.body{fill:#d7e5ed;stroke:#335266;stroke-width:1.5}</style>
 </defs>
 <rect width="720" height="426" rx="16" fill="#f4f8fa"/>
-<text x="23" y="32" class="title">Wall plate</text><text x="331" y="32" class="title">Side cutaway</text><text x="696" y="32" class="note" text-anchor="end">All sizes in mm</text>
+<text x="23" y="32" class="title">Wall plate · inside</text><text x="331" y="32" class="title">Side cutaway</text><text x="696" y="32" class="note" text-anchor="end">All sizes in mm</text>
 <path d="M23 48H697" stroke="#c3d4df"/>
 <rect x="65" y="103" width="216" height="216" class="body"/>
 <path class="ext" d="M65 98V65M281 98V65M60 103H24M60 319H24"/>
@@ -13,20 +13,26 @@
 <text class="dim" x="173" y="70" text-anchor="middle">60</text>
 <text class="dim" text-anchor="middle" transform="translate(28 211) rotate(-90)">60</text>
 <path d="M81 211H265M173 115V307" stroke="#91adbd" stroke-dasharray="4 5"/>
-<g fill="white" stroke="#345a6d" stroke-width="1.6"><circle cx="115.4" cy="211" r="7.92"/><circle cx="230.6" cy="211" r="7.92"/></g>
+<rect x="73.46" y="111.46" width="199.08" height="199.08" stroke="#7699aa" stroke-width="5.76" fill="none"/>
+<g fill="white" stroke="#345a6d" stroke-width="1.6">
+<path id="slot" d="M107.12 211a8.28 8.28 0 0 1 16.56 0v20.83a17.28 17.28 0 1 1 -16.56 0Z"/>
+<use href="#slot" x="115.2"/>
+</g>
+<text x="173" y="294" text-anchor="middle" class="fine">3 mm raised rim</text>
 <path class="ext" d="M115.4 199V148M230.6 199V148"/>
 <path class="line" d="M115.4 155H230.6"/>
 <text x="173" y="144" text-anchor="middle" class="dim">32</text>
 
 
-<text x="173" y="348" text-anchor="middle">2 × Ø4.4 mounting holes</text>
-<text x="173" y="368" text-anchor="middle" class="note">32 apart, center to center</text>
+<text x="173" y="348" text-anchor="middle">Ø9.6 entry · 4.6 slot</text>
+<text x="173" y="368" text-anchor="middle" class="note">Slide down 10 to seat</text>
 <rect x="341" y="94" width="20" height="234" fill="url(#wall)"/>
 <path stroke="#78919e" d="M361 94V328"/>
 <text transform="translate(335 211) rotate(-90)" text-anchor="middle" class="note">Wall</text>
 <rect x="361" y="121" width="304.2" height="180" fill="#fff9e9"/>
 <g class="body">
 <rect x="361" y="121" width="7.2" height="180"/>
+<path d="M368.2 125.65h9v4.8h-9ZM368.2 296.35h9v-4.8h-9Z" fill="#7699aa"/>
 <path d="M368.2 121H658V124.6H368.2ZM368.2 301H658V297.4H368.2Z"/>
 <path d="M661.6 121H665.2V301H658V214H661.6Z"/>
 <path d="M636.25 199H658V203.5H636.25ZM636.25 218.5H658V223H636.25Z"/>

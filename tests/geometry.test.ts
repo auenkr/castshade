@@ -80,7 +80,11 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
   const d = design(art, 128, false, 72, 480);
   const items = parts(d);
   const files = unzipSync(archive(items, ""));
-  assert.equal(Object.keys(files).length, 8);
+  assert.equal(Object.keys(files).length, 9);
+  const template = new TextDecoder().decode(files["Wall template.svg"]);
+  assert.match(template, /width="90mm" height="100mm"/);
+  assert.match(template, /translate\(-16 0\)/);
+  assert.match(template, /translate\(16 0\)/);
   for (const obj of items)
     obj.geometry = new STLLoader().parse(
       new Uint8Array(files[obj.name + ".stl"]).buffer,
