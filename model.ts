@@ -1,79 +1,229 @@
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { zipSync, strToU8 } from "fflate";
-import { mesh } from "./geometry.ts";
-export function parts(mask: Uint8Array, depth: number) {
-  return [null, mask].map((m) => {
-    const { points, faces } = mesh(m, depth);
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(points.flat(), 3));
-    g.setIndex(faces);
-    return new T.Mesh(
+import {
+  axes,
+  lid,
+  names,
+  outer,
+  panelMesh,
+  plate,
+  type Design,
+} from "./geometry.ts";
+
+function check(g: T.BufferGeometry) {
+  const pos = g.getAttribute("position"),
+    idx = g.index!;
+  const edges = new Set<number>();
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    c = new T.Vector3(),
+    cross = new T.Vector3();
+  let volume = 0;
+  for (let i = 0; i < idx.count; i += 3) {
+    const x = idx.getX(i),
+      y = idx.getX(i + 1),
+      z = idx.getX(i + 2);
+    a.fromBufferAttribute(pos, x);
+    b.fromBufferAttribute(pos, y);
+    c.fromBufferAttribute(pos, z);
+    volume += a.dot(cross.crossVectors(b, c));
+    if (cross.crossVectors(b.sub(a), c.sub(a)).lengthSq() < 1e-12)
+      throw Error("Degenerate face");
+    for (const [u, v] of [
+      [x, y],
+      [y, z],
+      [z, x],
+    ]) {
+      const key = u * pos.count + v;
+      if (edges.has(key)) throw Error("Duplicate edge");
+      edges.add(key);
+    }
+  }
+  if (!(volume > 0)) throw Error("Invalid volume");
+  for (const key of edges)
+    if (!edges.has((key % pos.count) * pos.count + Math.floor(key / pos.count)))
+      throw Error("Unclosed surface");
+}
+function hardware(post: boolean, height: number) {
+  const shape = new T.Shape();
+  if (post) shape.absarc(0, 0, 4, 0, Math.PI * 2, false);
+  else {
+    shape.moveTo(-outer, -outer);
+    shape.lineTo(outer, -outer);
+    shape.lineTo(outer, outer);
+    shape.lineTo(-outer, outer);
+    shape.closePath();
+  }
+  function hole(x: number, r: number) {
+    const p = new T.Path();
+    p.absarc(x, 0, r, 0, Math.PI * 2, true);
+    shape.holes.push(p);
+  }
+  hole(0, 2.5);
+  if (!post) {
+    hole(-28, 2.2);
+    hole(28, 2.2);
+  }
+  const g = new T.ExtrudeGeometry(shape, {
+    depth: post ? height - 7 - plate : plate,
+    bevelEnabled: false,
+    curveSegments: 32,
+  });
+  g.deleteAttribute("normal");
+  g.deleteAttribute("uv");
+  return mergeVertices(g);
+}
+export function parts(d: Design) {
+  const cap = new T.BoxGeometry(outer * 2, outer * 2, plate).translate(
+    0,
+    0,
+    plate / 2,
+  );
+  cap.deleteAttribute("normal");
+  cap.deleteAttribute("uv");
+  const items = [
+    hardware(false, d.height),
+    hardware(true, d.height),
+    mergeVertices(cap),
+    ...d.panels.map((p) => {
+      const { points, faces } = panelMesh(p, d.height);
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+      g.setIndex(faces);
+      return g;
+    }),
+  ];
+  return items.map((g, i) => {
+    check(g);
+    const obj = new T.Mesh(
       g,
       new T.MeshStandardMaterial({
-        color: m ? 0xbcbab5 : 0x797b82,
+        color: [0x757980, 0xffb75e, 0xddd9d1][i] ?? 0xb2b4b8,
         flatShading: true,
       }),
     );
+    obj.name = ["Wall plate", "Wire tube", "Front cover", ...names][i];
+    return obj;
   });
 }
-export function guide(depth: number, distance: number) {
-  return `Print both STLs in millimeters, flat as supplied. Use opaque filament, a 0.4 mm nozzle, 0.2 mm layers and solid fill. Check thin lines and overhangs in your slicer. Allow a bed at least 140 × 140 mm plus any brim.
+export function guide(height: number, diameter: number) {
+  return `Wall-mounted shadow box • 98.4 × 98.4 × ${(lid(height) + plate).toFixed(1)} mm. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
-Box 128 × 128 × ${depth + 2.4} mm. Fit a low-power, current-limited, wide-angle 5 mm LED through the 5.6 mm square rear opening. Align its emitting point with the inner back surface, centered ${depth} mm behind the stencil. Secure externally with an insulating adhesive. Use an external low-voltage supply and follow the LED manufacturer's rating. No mains or hot bulbs.
+1. Print seven parts in mm as supplied using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.12 mm layers and solid fill. Check thin bridges and sloped cuts in your slicer. Keep the four panels labeled as you remove them.
 
-Center the smaller face of the stencil on the rim with the mirrored image upright when viewed from outside. Tape first, test, then glue. Aim the front at a parallel wall ${distance} cm from the emitter. Expected light circle diameter about ${Math.round((121.6 * distance) / depth)} cm. The preview assumes a point source. LED size, beam angle, placement and material affect sharpness. Verify fit and temperature before permanent assembly.`;
+2. Use a suitable wall fixing through each Ø4.4 mm hole, 56 mm apart horizontally. Seat the rear plate flush on a flat wall. Feed insulated extra-low-voltage leads through the wall behind the Ø5 mm center hole. Check for hidden utilities before drilling. No mains wiring inside the box.
+
+3. Glue the Ø8 mm hollow post over the center hole. Route both wires up its Ø5 mm bore. Secure a tiny, current-limited radial LED on insulated leads with its emitting center 7 mm above the post. Keep the emitter small and clear of the post. Use a low-power source that emits sideways and back toward the wall in all directions. Test coverage and temperature with an external low-voltage supply.
+
+4. Looking at the wall, fit Top, Right, Bottom and Left clockwise. The print-bed face goes outside. The narrow solid band at print Y = 0 meets the wall plate. The wide solid band meets the front cover. Dry-fit the 45° corners, tape and test in the dark, then bond the edges. Secure the opaque cover after checking alignment. Avoid adhesive in the openings.`;
+}
+export function archive(items: ReturnType<typeof parts>, instructions: string) {
+  const files: Record<string, Uint8Array> = {
+    "Assembly.txt": strToU8(instructions),
+  };
+  for (const item of items) {
+    const data = new STLExporter().parse(item, { binary: true });
+    files[item.name + ".stl"] = new Uint8Array(data.buffer);
+  }
+  return zipSync(files, { level: 4 });
 }
 export function download(
   items: ReturnType<typeof parts>,
   instructions: string,
 ) {
-  const files: Record<string, Uint8Array> = {
-    "Assembly.txt": strToU8(instructions),
-  };
-  items.forEach((item, i) => {
-    const data = new STLExporter().parse(item, { binary: true });
-    files[i ? "Stencil.stl" : "Housing.stl"] = new Uint8Array(data.buffer);
-  });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob([new Uint8Array(zipSync(files))], { type: "application/zip" }),
+    new Blob([new Uint8Array(archive(items, instructions))], {
+      type: "application/zip",
+    }),
   );
   link.download = "Shadowform.zip";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
+
+export function assembly(
+  items: ReturnType<typeof parts>,
+  height: number,
+  split: boolean,
+) {
+  const gap = split ? 28 : 0;
+  return items.map((item, i) => {
+    const obj = item.clone();
+    if (i === 0) obj.position.z = -gap;
+    if (i === 1) obj.position.z = plate;
+    if (i === 2) {
+      obj.position.z = lid(height) + gap;
+      obj.position.x = split ? 135 : 0;
+    }
+    if (i >= 3) {
+      const [nx, ny] = axes[i - 3];
+      obj.setRotationFromMatrix(
+        new T.Matrix4().makeBasis(
+          new T.Vector3(ny, -nx, 0),
+          new T.Vector3(0, 0, 1),
+          new T.Vector3(-nx, -ny, 0),
+        ),
+      );
+      obj.position.set(nx * (outer + gap), ny * (outer + gap), plate);
+    }
+    obj.updateMatrixWorld();
+    return obj;
+  });
+}
+
 export function render(
   el: HTMLDivElement,
   items: ReturnType<typeof parts>,
-  depth: number,
+  height: number,
   zoom: number,
   split: boolean,
+  cutaway: boolean,
 ) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   el.append(r.domElement);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(38, 1, 1, 2000);
-  camera.position.set(145, 105, 260);
+  const center = new T.Vector3(split ? 33 : 0, 0, height / 2);
+  camera.position
+    .set(
+      ...((split ? [295, 213, 455] : [215, 142, 222]) as [
+        number,
+        number,
+        number,
+      ]),
+    )
+    .add(center);
   const controls = new OrbitControls(camera, r.domElement);
+  controls.target.copy(center);
+  controls.update();
   controls.enableZoom = false;
   controls.enablePan = false;
   const light = new T.DirectionalLight(0xfff3da, 2.3);
   light.position.set(4, 9, 6);
   scene.add(light, new T.HemisphereLight(0xffffff, 0x807870, 1.65));
-  items.forEach((item, i) => {
-    const obj = item.clone();
-    obj.position.z = (i ? 1 : -1) * ((depth + 2.4) / 2 + (split ? 32 : 0));
-    scene.add(obj);
-    if (!i) {
-      const led = new T.Mesh(
-        new T.SphereGeometry(2.5),
-        new T.MeshBasicMaterial({ color: 0xffcd76 }),
-      );
-      led.position.z = 2.4;
-      obj.add(led);
-    }
+  const built = assembly(items, height, split);
+  scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 4));
+  const led = new T.Mesh(
+    new T.SphereGeometry(2.5),
+    new T.MeshBasicMaterial({ color: 0xffefb9 }),
+  );
+  led.position.z = height;
+  const glow = new T.PointLight(0xffae50, 4200);
+  glow.position.copy(led.position);
+  scene.add(led, glow);
+  const leads = [-1, 1].map((x) => {
+    const wire = new T.Mesh(
+      new T.CylinderGeometry(0.35, 0.35, 7),
+      new T.MeshBasicMaterial({ color: 0x373737 }),
+    );
+    wire.rotation.x = Math.PI / 2;
+    wire.position.set(x, 0, height - 3.5);
+    scene.add(wire);
+    return wire;
   });
   const draw = () => r.render(scene, camera);
   controls.addEventListener("change", draw);
@@ -81,7 +231,7 @@ export function render(
     const w = el.clientWidth,
       h = el.clientHeight;
     camera.aspect = w / h;
-    camera.zoom = (zoom / 100) * Math.min(1, camera.aspect) * 0.86;
+    camera.zoom = (zoom / 100) * Math.min(split ? 1.18 : 1, camera.aspect);
     camera.updateProjectionMatrix();
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
     r.setSize(w, h);
@@ -91,6 +241,10 @@ export function render(
   return () => {
     observer.disconnect();
     controls.dispose();
+    for (const obj of [led, ...leads]) {
+      obj.geometry.dispose();
+      obj.material.dispose();
+    }
     r.dispose();
     r.domElement.remove();
   };

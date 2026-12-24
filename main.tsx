@@ -22,7 +22,7 @@ import {
 import { Button } from "./components/ui/button";
 import { Slider } from "./components/ui/slider";
 import { Switch } from "./components/ui/switch";
-import { N, stencil } from "./geometry";
+import { N, design, lit, outer } from "./geometry";
 import { parts, render, download, guide } from "./model";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -68,11 +68,12 @@ function App() {
     [threshold, T] = useState(50),
     [size, S] = useState(80),
     [inverse, I] = useState(false),
-    [depth, D] = useState(72),
-    [distance, L] = useState(100),
+    [heightMM, D] = useState(72),
+    [diameter, L] = useState(48),
     [zoom, Z] = useState(100),
     [model, M] = useState(false),
     [split, P] = useState(false),
+    [cutaway, setCutaway] = useState(false),
     [full, F] = useState(false);
   const [result, R] = useState<ReturnType<typeof parts>>(),
     [error, E] = useState(""),
@@ -87,9 +88,10 @@ function App() {
     S(80);
     I(false);
     D(72);
-    L(100);
+    L(48);
     Z(100);
     P(false);
+    setCutaway(false);
   }
   function upload(f?: File) {
     if (!f) return;
@@ -132,23 +134,32 @@ function App() {
           h = image.height * scale;
         ctx.drawImage(image, (N - w) / 2, (N - h) / 2, w, h);
         const data = ctx.getImageData(0, 0, N, N);
-        const { a, frame, bridges } = stencil(
+        const d = design(
           data.data,
           threshold * 2.55,
           inverse,
+          heightMM,
+          diameter * 10,
         );
-        B(bridges);
-        for (let i = 0; i < a.length; i++)
-          data.data.set([30, 24, 23, a[i] && !frame[i] ? 255 : 0], 4 * i);
+        B(d.panels.reduce((n, p) => n + p.bridges, 0));
+        for (let i = 0; i < N * N; i++) {
+          const x = (((i % N) + 0.5 - N / 2) * d.diameter) / N,
+            y = ((N / 2 - Math.floor(i / N) - 0.5) * d.diameter) / N;
+          const amount = lit(d, x, y) ? 0 : 255;
+          data.data[i * 4] = 25;
+          data.data[i * 4 + 1] = 23;
+          data.data[i * 4 + 2] = 25;
+          data.data[i * 4 + 3] = amount;
+        }
         canvas.current!.getContext("2d")!.putImageData(data, 0, 0);
-        R(parts(a, depth));
+        R(parts(d));
         E("");
       } catch (e) {
         E((e as Error).message);
       }
     }, 65);
     return () => clearTimeout(timer);
-  }, [image, threshold, size, inverse, depth]);
+  }, [image, threshold, size, inverse, heightMM, diameter]);
   useEffect(
     () => () =>
       result?.forEach((p) => {
@@ -160,11 +171,11 @@ function App() {
   useEffect(() => {
     if (!model || !result) return;
     try {
-      return render(view.current!, result, depth, zoom, split);
+      return render(view.current!, result, heightMM, zoom, split, cutaway);
     } catch {
       G(true);
     }
-  }, [model, result, depth, zoom, split]);
+  }, [model, result, heightMM, zoom, split, cutaway]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") F(false);
@@ -172,7 +183,7 @@ function App() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  const instructions = guide(depth, distance);
+  const instructions = guide(heightMM, diameter * 10);
   return (
     <div
       className="app"
@@ -286,20 +297,20 @@ function App() {
               Light & projection
             </h2>
             <Range
-              label="Box depth"
-              value={depth}
+              label="LED height above wall"
+              value={heightMM}
               set={D}
               unit=" mm"
-              min={64}
-              max={120}
+              min={60}
+              max={90}
             />
             <Range
-              label="Light to wall"
-              value={distance}
+              label="Projection diameter"
+              value={diameter}
               set={L}
               unit=" cm"
-              min={30}
-              max={300}
+              min={32}
+              max={64}
             />
           </section>
           <div className="status">
@@ -339,10 +350,8 @@ function App() {
             style={
               {
                 display: model ? "none" : "grid",
-                "--scale":
-                  (zoom / 100) *
-                  Math.pow(distance / 100, 0.32) *
-                  Math.pow(72 / depth, 0.5),
+                "--scale": zoom / 100,
+                "--box": ((2 * outer) / (diameter * 10)) * 100 + "%",
               } as CSSProperties
             }
           >
@@ -353,6 +362,7 @@ function App() {
                 height={N}
                 style={{ opacity: result ? 1 : 0 }}
               />
+              {result && <div className="cover" title="Opaque front cover" />}
             </div>
           </div>
           {model && <div className="model" ref={view} />}
@@ -375,36 +385,37 @@ function App() {
               <Plus />
             </button>
             <i />
-            <button
-              title="Fit to view"
-              onClick={() =>
-                Z(
-                  model
-                    ? 100
-                    : Math.round(
-                        100 /
-                          Math.pow(distance / 100, 0.32) /
-                          Math.pow(72 / depth, 0.5),
-                      ),
-                )
-              }
-            >
+            <button title="Fit to view" onClick={() => Z(100)}>
               <Scan />
             </button>
           </div>
+          {model && (
+            <button
+              className="split inside"
+              aria-pressed={cutaway}
+              onClick={() => {
+                P(false);
+                setCutaway(!cutaway);
+              }}
+            >
+              <Sun />
+              {cutaway ? "Close box" : "See inside"}
+            </button>
+          )}
           {model ? (
             <button
               className="split"
               aria-pressed={split}
-              onClick={() => P(!split)}
+              onClick={() => {
+                setCutaway(false);
+                P(!split);
+              }}
             >
               <Layers />
               {split ? "Assemble" : "Explode"}
             </button>
           ) : (
-            <div className="measure">
-              Ø {Math.round((121.6 * distance) / depth)} cm projection
-            </div>
+            <div className="measure">Ø {diameter} cm projection</div>
           )}
         </article>
       </main>
@@ -416,15 +427,15 @@ function App() {
           </button>
         </h2>
         <p>
-          Use a high-contrast silhouette. The circular crop and support bridges
-          are included in the print. The stencil is mirrored so the projected
-          image reads correctly. The preview automatically reframes the light
-          circle.
+          The light passes through four patterned sides onto the same wall that
+          holds the box. The front cover hides the center. This point-source
+          preview includes the printed supports. Real LED size, beam pattern,
+          wall texture and reflections affect sharpness.
         </p>
         <p className="whitespace-pre-line">{instructions}</p>
         <p>
-          Mesh checks cover edge pairing and stencil connectivity. This design
-          has not been physically tested.
+          Mesh checks cover edge pairing, volume and panel connectivity. This
+          design has not been physically tested.
         </p>
       </dialog>
     </div>

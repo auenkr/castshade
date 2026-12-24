@@ -169,17 +169,24 @@ article {
   container-type: size;
 }
 .wall {
-  background: radial-gradient(
-    ellipse closest-side,
-    #816044,
-    #46382f 73%,
-    #272224 126%,
-    #171619 190%
-  );
+  background: #191719;
+}
+.cover {
+  position: absolute;
+  width: var(--box);
+  aspect-ratio: 1;
+  border-radius: 3%;
+  background: linear-gradient(145deg, #484343, #302d30);
+  border: 1px solid #ffffff26;
+  box-shadow:
+    0 2px 4px #0008,
+    inset 0 0 8px #0003;
 }
 .light {
   position: absolute;
-  width: 97cqmin;
+  width: 82cqmin;
+  border-radius: 50%;
+  overflow: hidden;
   aspect-ratio: 1;
   transform: scale(var(--scale));
   background: radial-gradient(
@@ -188,8 +195,8 @@ article {
     #fddba7 42%,
     #d9a974 67%,
     #af8056 78%,
-    #96673f77 93%,
-    transparent
+    #96673f 93%,
+    #835f40
   );
   display: grid;
   place-items: center;
@@ -205,12 +212,13 @@ article {
 }
 canvas {
   width: 100%;
-  filter: blur(0.24cqmin);
+  filter: blur(0.32cqmin);
 }
 .model {
   background: radial-gradient(#424247, #202023);
 }
 .model canvas {
+  clip-path: none;
   filter: none;
 }
 .tabs,
@@ -391,5 +399,18 @@ dialog::backdrop {
   section {
     gap: 19px;
     padding: 21px;
+  }
+}
+
+.split.inside {
+  left: auto;
+  right: 24px;
+}
+@media (max-width: 740px) {
+  .split.inside {
+    right: 8px;
+  }
+  .split {
+    bottom: 60px;
   }
 }
