@@ -1,8 +1,8 @@
 # Shadowform
 
-A browser editor for a lamp that projects a silhouette onto its own mounting wall. Upload a PNG, JPEG, WebP or SVG, adjust the threshold and crop, and preview the result. Transparent regions pass light. Image processing and STL generation run locally in TypeScript.
+A browser editor for a lamp that projects a silhouette onto its own mounting wall. Upload a PNG, JPEG, WebP or SVG. Drag or use arrow keys to position it in the square crop, then choose **Generate shadow**. Only the area inside the circle and outside the striped center is projectable. The dialog shows this area in cm². Canceling preserves the current design. Transparent regions pass light. Image processing and STL generation run locally in TypeScript.
 
-Use Node 24 and pnpm 12.11.2. Run `pnpm install --frozen-lockfile`, then `pnpm dev`. Run `pnpm test` for geometry and ray tests, and `pnpm build` for a static site in dist. To exercise the UI, install Chromium with `pnpm exec playwright install chromium` and run `node smoke.mjs` with the dev server on port 5173.
+Use Node 24 and pnpm 12.11.2. Run `pnpm install --frozen-lockfile`, then `pnpm dev`. Run `pnpm test` for geometry and ray tests, and `pnpm build` for a static site in dist. To exercise the UI, install Chromium with `pnpm exec playwright install chromium` and run `pnpm test:browser`. The test launches the static production build and switches Chromium offline after the initial page load.
 
 ## Physical layout
 
@@ -14,10 +14,12 @@ Open the 3D model and choose **See inside** to inspect the post and LED. **Explo
 
 The wall is at z = 0. For an LED at (0, 0, H) and a target point (x, y, 0), let r = max(|x|, |y|). The ray intersects the inner side at (48x/r, 48y/r, H(1 − 48/r)) in mm. The dominant coordinate selects the panel. The generator samples the image through this mapping. Each cut on the 49.2 mm outer face follows the same ray as its inner edge. A curved boundary on each panel defines the circular footprint.
 
-Each panel prints outside face down. Mitered corners avoid continuous corner posts. The generator connects loose pieces and the two glue bands with bridges. The preview traces the resulting panels, including bridge shadows, and masks the center behind the box. It uses illustrative brightness and blur. Image detail near the outer edge is limited by the aperture pitch and oblique rays.
+Each panel prints outside face down. Mitered corners avoid continuous corner posts. The generator connects loose pieces and the two glue bands with bridges. An inline browser worker builds the meshes and simulates the shadow by projecting the assembled triangles from the LED onto an 800 × 800 pixel wall. It includes support bridges and the blocked center. It uses illustrative brightness and blur. Image detail near the outer edge is limited by the aperture pitch and oblique rays.
 
 ## Validation and limits
 
-The exporter checks each mesh for paired edges, nondegenerate faces and positive signed volume. Tests cover panel connectivity, directional accuracy, dimensional extremes, mounting alignment and 600 rays cast through reloaded STL geometry from an asymmetric test image. These checks concern the ideal point-source geometry.
+The displayed overlap is the intersection over union of the simulated and requested dark pixels in the usable area. Added bridges and lost detail reduce this score. The score measures the shape of the shadow under an ideal point light. It does not predict the actual contrast or sharpness of a real LED.
+
+The generator checks each mesh for connectivity, paired edges, nondegenerate faces and positive signed volume. Tests cover panel connectivity, directional accuracy, dimensional extremes, mounting alignment and 600 rays cast through reloaded STL geometry from an asymmetric test image. The simulator tests check three image and dimension combinations against the original thresholded pixels, including one inverted image. Negative controls rotate the panels and intentionally corrupt solid meshes. The offline browser test also compares all 640,000 shadow pixels against the reloaded STL download after dragging a crop.
 
 There has been no physical print or lamp test. Inspect thin features and sloped openings in your slicer, check the strength of the bridges, test illumination in a dark room and verify temperature and fit before permanent assembly. The mounting plate assumes a rear low-voltage cable feed. Keep mains wiring outside the box.

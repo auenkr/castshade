@@ -1,43 +1,138 @@
+import { Mesh } from "three";
+import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
+import { assembly } from "./model.ts";
+import { simulate } from "./simulator.ts";
+import { N, names } from "./geometry.ts";
 import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { preview } from "vite";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { unzipSync } from "fflate";
+const dir = await mkdtemp(join(tmpdir(), "shadowform-"));
+const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
-const p = await b.newPage({ viewport: { width: 1320, height: 850 } });
-p.on("pageerror", console.error);
-await p.goto("http://localhost:5173");
-await p.waitForTimeout(1500);
-console.log(await p.locator("body").innerText());
-await p.screenshot({ path: "/tmp/page.png" });
-const dl = p.waitForEvent("download");
-await p.getByText("Export STL").click({ timeout: 3000 });
-await (await dl).saveAs("/tmp/sample.zip");
-await p.getByText("3D model").click();
-await p.getByText("See inside").click();
-await p.waitForTimeout(450);
-await p.screenshot({ path: "/tmp/cutaway.png" });
-await p.getByText("Close box").click();
-await p.getByText("Explode").click();
-await p.mouse.move(800, 400);
-await p.mouse.down();
-await p.mouse.move(980, 430, { steps: 8 });
-await p.mouse.up();
-await p.waitForTimeout(500);
-await p.screenshot({ path: "/tmp/model.png" });
-await p.setViewportSize({ width: 390, height: 844 });
-await p.getByText("Wall preview").click();
-await p.screenshot({ path: "/tmp/mobile.png" });
-await p.locator("input").setInputFiles({
-  name: "test.svg",
-  mimeType: "image/svg+xml",
-  buffer: Buffer.from(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="30"/></svg>',
-  ),
-});
-await p.getByText("test.svg").waitFor();
-await p.waitForTimeout(500);
-await p.getByText("Mesh verified").waitFor({ timeout: 3000 });
-await p.getByRole("switch").click();
-await p
-  .getByText(/No contrast/)
-  .first()
-  .waitFor({ timeout: 3000 });
-if (await p.getByText("Export STL").isEnabled()) throw Error("invalid export");
-await b.close();
+try {
+  const p = await b.newPage({ viewport: { width: 1320, height: 850 } });
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  p.setDefaultTimeout(10000);
+  const verified = p.getByText("Mesh verified");
+  const generate = p.getByText("Generate shadow");
+  const upload = p.locator("input[type=file]");
+  const save = async (name) => {
+    const dl = p.waitForEvent("download");
+    await p.getByText("Export STL").click();
+    const path = join(dir, name + ".zip");
+    await (await dl).saveAs(path);
+    const files = unzipSync(await readFile(path));
+    assert.equal(
+      Object.keys(files).filter((f) => f.endsWith(".stl")).length,
+      7,
+    );
+    return files;
+  };
+  await p.goto(server.resolvedUrls.local[0]);
+  await verified.waitFor();
+  const initial = await p.locator(".measure").textContent();
+  console.log(initial);
+  assert.match(initial, /9[0-9]% shadow overlap/);
+  await p.screenshot({ path: join(dir, "sample.png") });
+  await p.context().setOffline(true);
+  const original = await save("sample");
+  await p.getByText("3D model").click();
+  await p.getByText("See inside").click();
+  await p.locator(".model canvas").waitFor();
+  await p.getByText("Close box").click();
+  await p.getByText("Explode").click();
+  await p.mouse.move(800, 400);
+  await p.mouse.down();
+  await p.mouse.move(980, 430, { steps: 8 });
+  await p.mouse.up();
+  const fixture = {
+    name: "circle.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="30"/></svg>',
+    ),
+  };
+  await upload.setInputFiles(fixture);
+  await generate.waitFor();
+  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  await p.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  assert.equal(
+    await p.getByText("3D model").getAttribute("aria-pressed"),
+    "true",
+  );
+  await p.setViewportSize({ width: 390, height: 844 });
+  await upload.setInputFiles(fixture);
+  await generate.waitFor();
+  await p.screenshot({ path: join(dir, "crop.png") });
+  const stage = p.locator(".cropStage");
+  const rect = await stage.boundingBox();
+  const x = rect.x + rect.width * 0.5,
+    y = rect.y + rect.height * 0.5;
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + 0.17 * rect.width, y);
+  await p.mouse.up();
+  await generate.click();
+  await p.getByText("circle.svg").waitFor();
+  await verified.waitFor();
+  assert.equal(
+    await p.getByText("Wall preview").getAttribute("aria-pressed"),
+    "true",
+  );
+  // The circle has radius .24 of the image. Dragging it right by .17
+  // should move its outer boundary past +.30 and away from -.20.
+  const sample = await p.locator(".wall canvas").evaluate((c) => {
+    const ctx = c.getContext("2d");
+    return [0.3, 0.2, 0.8, 0.95].map(
+      (u) => ctx.getImageData(u * c.width, c.height * 0.53, 1, 1).data[3],
+    );
+  });
+  assert.deepEqual(sample, [0, 0, 255, 0]);
+  await p.screenshot({ path: join(dir, "projected.png") });
+  const updated = await save("crop");
+  assert.notDeepEqual(original["Right.stl"], updated["Right.stl"]);
+  const reloaded = ["Wall plate", "Wire tube", "Front cover", ...names].map(
+    (name) =>
+      new Mesh(
+        new STLLoader().parse(new Uint8Array(updated[name + ".stl"]).buffer),
+      ),
+  );
+  const simulated = simulate(assembly(reloaded, 72, false), 72, 480);
+  const wallMask = await p.locator(".wall canvas").evaluate((c) => {
+    const rgba = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    const rows = [];
+    for (let i = 0; i < rgba.length; i += 4 * c.width) {
+      let row = "";
+      for (let j = i; j < i + 4 * c.width; j += 4)
+        row += rgba[j + 3] ? "1" : "0";
+      rows.push(row);
+    }
+    return rows.join("");
+  });
+  assert.equal(wallMask.length, N * N);
+  assert.ok(
+    simulated.every((v, i) => v === Number(wallMask[i])),
+    "exported mesh must reproduce the on-screen shadow mask",
+  );
+  await p.getByText("Edit crop").click();
+  await p.getByText("Reset crop").click();
+  await generate.click();
+  await verified.waitFor();
+  await p.getByRole("switch").click();
+  await p
+    .getByText(/No contrast/)
+    .first()
+    .waitFor();
+  assert.equal(await p.getByText("Export STL").isEnabled(), false);
+  assert.deepEqual(errors, []);
+  console.log("Offline production workflow passed. Artifacts in", dir);
+} finally {
+  await b.close();
+  await server.close();
+}

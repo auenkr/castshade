@@ -102,3 +102,86 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
     }
   assert.equal(count, 600);
 });
+
+import { simulate, compare } from "./simulator.ts";
+import {
+  mergeGeometries,
+  mergeVertices,
+} from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { validateMesh } from "./model.ts";
+
+test("reject corrupt print meshes", () => {
+  const g = new T.BoxGeometry();
+  g.deleteAttribute("normal");
+  g.deleteAttribute("uv");
+  const closed = mergeVertices(g);
+  validateMesh(closed);
+  assert.throws(
+    () =>
+      validateMesh(
+        mergeGeometries([closed, closed.clone().translate(5, 0, 0)]),
+      ),
+    /Disconnected/,
+  );
+  const faces = Array.from(closed.index!.array);
+  for (const broken of [
+    faces.slice(3),
+    [...faces, ...faces.slice(0, 3)],
+    faces.slice().reverse(),
+    [0, 0, 0, ...faces],
+  ]) {
+    assert.throws(() => validateMesh(closed.clone().setIndex(broken)));
+  }
+});
+test("reloaded STL shadows reproduce the selected pixels and detect a rotated assembly", (t) => {
+  for (const [height, diameter, invert] of [
+    [60, 320, false],
+    [72, 480, false],
+    [90, 640, true],
+  ] as const) {
+    const items = parts(design(art, 128, invert, height, diameter));
+    const files = unzipSync(archive(items, ""));
+    for (const obj of items) {
+      const g = new STLLoader().parse(
+        new Uint8Array(files[obj.name + ".stl"]).buffer,
+      );
+      g.deleteAttribute("normal");
+      validateMesh(mergeVertices(g));
+      obj.geometry = g;
+    }
+    const built = assembly(items, height, false);
+    const mask = simulate(built, height, diameter);
+    const { overlap, recall } = compare(
+      mask,
+      art,
+      128,
+      invert,
+      height,
+      diameter,
+    );
+    t.diagnostic(
+      `${height} mm, Ø${diameter} mm, invert=${invert}, IoU=${overlap.toFixed(3)}, recall=${recall.toFixed(3)}`,
+    );
+    assert.ok(overlap > 0.84);
+    assert.ok(recall > 0.93);
+    if (!invert) {
+      const rotated = assembly(
+        [...items.slice(0, 3), items[4], items[5], items[6], items[3]],
+        height,
+        false,
+      );
+      const wrong = compare(
+        simulate(rotated, height, diameter),
+        art,
+        128,
+        invert,
+        height,
+        diameter,
+      );
+      assert.ok(
+        wrong.overlap < 0.3,
+        "misplaced panels must fail image comparison",
+      );
+    }
+  }
+});

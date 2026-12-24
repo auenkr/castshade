@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
+  Crop as CropIcon,
   Download,
   Image as ImageIcon,
   Box,
@@ -22,8 +23,11 @@ import {
 import { Button } from "./components/ui/button";
 import { Slider } from "./components/ui/slider";
 import { Switch } from "./components/ui/switch";
-import { N, design, lit, outer } from "./geometry";
-import { parts, render, download, guide } from "./model";
+import { N, outer } from "./geometry";
+import { CropDialog, drawCrop, initialCrop, type Source } from "./crop";
+import Generator from "./generate.worker.ts?worker&inline";
+import type { Response as GenerationResponse } from "./generate.worker";
+import { unpack, parts, render, download, guide } from "./model";
 import "@fontsource-variable/inter";
 import "./style.css";
 
@@ -63,10 +67,13 @@ function Range({
 }
 const sample = { url: "./hanuman.png", name: "Hanuman.png" };
 function App() {
-  const [file, change] = useState(sample),
+  const [file, change] = useState<Source>(sample),
+    [pending, select] = useState<Source>(),
+    [crop, setCrop] = useState(initialCrop),
+    [stage, setStage] = useState("Preparing image…"),
+    [overlap, setOverlap] = useState(0),
     [image, load] = useState<HTMLImageElement>(),
     [threshold, T] = useState(50),
-    [size, S] = useState(80),
     [inverse, I] = useState(false),
     [heightMM, D] = useState(72),
     [diameter, L] = useState(48),
@@ -85,7 +92,7 @@ function App() {
     dialog = useRef<HTMLDialogElement>(null);
   function reset() {
     T(50);
-    S(80);
+    setCrop(initialCrop);
     I(false);
     D(72);
     L(48);
@@ -104,62 +111,76 @@ function App() {
       alert("Choose a PNG, JPG, WebP or SVG under 16 MB.");
       return;
     }
-    change({ name: f.name, url: URL.createObjectURL(f) });
-    I(false);
-    T(50);
+    if (pending || dialog.current?.open) return;
+    select({ name: f.name, url: URL.createObjectURL(f) });
+  }
+  function cancelCrop() {
+    if (pending && pending !== file) URL.revokeObjectURL(pending.url);
+    select(undefined);
   }
   useEffect(() => {
+    if (file !== sample) return () => URL.revokeObjectURL(file.url);
     const im = new Image();
-    load(undefined);
-    R(undefined);
-    E("");
     im.onload = () => load(im);
-    im.onerror = () => E("Cannot read this image. Choose another file.");
+    im.onerror = () => E("Cannot read sample image.");
     im.src = file.url;
     return () => {
       im.onload = im.onerror = null;
-      if (file !== sample) URL.revokeObjectURL(file.url);
     };
   }, [file]);
   useEffect(() => {
     if (!image) return;
     R(undefined);
+    E("");
+    setStage("Generating four side panels…");
+    let worker: Worker | undefined;
     const timer = setTimeout(() => {
       try {
         const c = document.createElement("canvas");
         c.width = c.height = N;
-        const ctx = c.getContext("2d")!,
-          scale = (N * size) / 100 / Math.max(image.width, image.height);
-        const w = image.width * scale,
-          h = image.height * scale;
-        ctx.drawImage(image, (N - w) / 2, (N - h) / 2, w, h);
-        const data = ctx.getImageData(0, 0, N, N);
-        const d = design(
-          data.data,
-          threshold * 2.55,
-          inverse,
-          heightMM,
-          diameter * 10,
+        const pixels = drawCrop(c, image, crop).getImageData(0, 0, N, N).data;
+        worker = new Generator();
+        worker.onerror = () => {
+          E("Generation failed. Try a simpler image.");
+          worker?.terminate();
+        };
+        worker.onmessage = ({ data }: MessageEvent<GenerationResponse>) => {
+          if ("stage" in data) {
+            setStage(data.stage);
+            return;
+          }
+          worker?.terminate();
+          if ("error" in data) {
+            E(data.error);
+            return;
+          }
+          const { shadow, meshes, bridges, overlap } = data;
+          canvas
+            .current!.getContext("2d")!
+            .putImageData(new ImageData(shadow, N, N), 0, 0);
+          B(bridges);
+          setOverlap(overlap);
+          R(unpack(meshes));
+        };
+        worker.postMessage(
+          {
+            pixels,
+            threshold: threshold * 2.55,
+            invert: inverse,
+            height: heightMM,
+            diameter: diameter * 10,
+          },
+          [pixels.buffer],
         );
-        B(d.panels.reduce((n, p) => n + p.bridges, 0));
-        for (let i = 0; i < N * N; i++) {
-          const x = (((i % N) + 0.5 - N / 2) * d.diameter) / N,
-            y = ((N / 2 - Math.floor(i / N) - 0.5) * d.diameter) / N;
-          const amount = lit(d, x, y) ? 0 : 255;
-          data.data[i * 4] = 25;
-          data.data[i * 4 + 1] = 23;
-          data.data[i * 4 + 2] = 25;
-          data.data[i * 4 + 3] = amount;
-        }
-        canvas.current!.getContext("2d")!.putImageData(data, 0, 0);
-        R(parts(d));
-        E("");
       } catch (e) {
         E((e as Error).message);
       }
-    }, 65);
-    return () => clearTimeout(timer);
-  }, [image, threshold, size, inverse, heightMM, diameter]);
+    }, 90);
+    return () => {
+      clearTimeout(timer);
+      worker?.terminate();
+    };
+  }, [image, threshold, crop, inverse, heightMM, diameter]);
   useEffect(
     () => () =>
       result?.forEach((p) => {
@@ -178,11 +199,11 @@ function App() {
   }, [model, result, heightMM, zoom, split, cutaway]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") F(false);
+      if (e.key === "Escape" && !pending && !dialog.current?.open) F(false);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [pending]);
   const instructions = guide(heightMM, diameter * 10);
   return (
     <div
@@ -243,6 +264,10 @@ function App() {
                 </span>
               </span>
             </button>
+            <button className="sourceEdit" onClick={() => select(file)}>
+              <CropIcon />
+              Edit crop
+            </button>
             <input
               ref={input}
               type="file"
@@ -276,11 +301,11 @@ function App() {
             />
             <Range
               label="Image scale"
-              value={size}
-              set={S}
+              value={crop.size}
+              set={(size) => setCrop({ ...crop, size })}
               unit="%"
               min={20}
-              max={100}
+              max={300}
             />
             <div className="row">
               Invert shadow
@@ -355,7 +380,10 @@ function App() {
               } as CSSProperties
             }
           >
-            <div className="light">
+            <div
+              className="light"
+              style={{ visibility: result ? "visible" : "hidden" }}
+            >
               <canvas
                 ref={canvas}
                 width={N}
@@ -369,7 +397,11 @@ function App() {
           {model && gpu && (
             <p className="notice">Enable WebGL to inspect the mesh.</p>
           )}
-          {error && <p className="notice">{error}</p>}
+          {!result && (
+            <p role="status" className="notice">
+              {error || stage}
+            </p>
+          )}
           <div className="tools">
             <button
               aria-label="Zoom out"
@@ -415,10 +447,42 @@ function App() {
               {split ? "Assemble" : "Explode"}
             </button>
           ) : (
-            <div className="measure">Ø {diameter} cm projection</div>
+            <div className="measure">
+              Ø {diameter} cm{" "}
+              {result && (
+                <span title="Intersection over union of selected and simulated shadows in the usable area">
+                  {" "}
+                  · {Math.round(overlap * 100)}% shadow overlap
+                </span>
+              )}
+            </div>
           )}
         </article>
       </main>
+      {pending && (
+        <CropDialog
+          file={pending}
+          initial={pending === file ? crop : initialCrop}
+          diameter={diameter}
+          height={heightMM}
+          onCancel={cancelCrop}
+          onApply={(selected, im) => {
+            if (pending !== file) {
+              I(false);
+              T(50);
+            }
+            change(pending);
+            load(im);
+            setCrop(selected);
+            select(undefined);
+            M(false);
+            P(false);
+            setCutaway(false);
+            Z(100);
+            if (window.innerWidth <= 740) window.scrollTo(0, 0);
+          }}
+        />
+      )}
       <dialog ref={dialog}>
         <h2>
           Assembly guide
@@ -433,6 +497,11 @@ function App() {
           wall texture and reflections affect sharpness.
         </p>
         <p className="whitespace-pre-line">{instructions}</p>
+        <p>
+          Shadow overlap divides the shared dark area by the total area dark in
+          either image. This includes added supports and excludes the covered
+          center and outer crop. Small details may be lost.
+        </p>
         <p>
           Mesh checks cover edge pairing, volume and panel connectivity. This
           design has not been physically tested.

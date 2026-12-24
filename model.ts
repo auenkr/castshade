@@ -13,10 +13,20 @@ import {
   type Design,
 } from "./geometry.ts";
 
-function check(g: T.BufferGeometry) {
+export function validateMesh(g: T.BufferGeometry) {
   const pos = g.getAttribute("position"),
     idx = g.index!;
+  if (!idx || !pos || !idx.count || idx.count % 3)
+    throw Error("Missing triangles");
   const edges = new Set<number>();
+  const parent = Uint32Array.from({ length: pos.count }, (_, i) => i);
+  function find(i: number) {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  }
   const a = new T.Vector3(),
     b = new T.Vector3(),
     c = new T.Vector3(),
@@ -26,6 +36,8 @@ function check(g: T.BufferGeometry) {
     const x = idx.getX(i),
       y = idx.getX(i + 1),
       z = idx.getX(i + 2);
+    if (Math.max(x, y, z) >= pos.count) throw Error("Invalid vertex index");
+    parent[find(y)] = parent[find(x)] = find(z);
     a.fromBufferAttribute(pos, x);
     b.fromBufferAttribute(pos, y);
     c.fromBufferAttribute(pos, z);
@@ -42,7 +54,9 @@ function check(g: T.BufferGeometry) {
       edges.add(key);
     }
   }
-  if (!(volume > 0)) throw Error("Invalid volume");
+  if (parent.some((_, i) => find(i) !== find(0)))
+    throw Error("Disconnected mesh");
+  if (!Number.isFinite(volume) || !(volume > 0)) throw Error("Invalid volume");
   for (const key of edges)
     if (!edges.has((key % pos.count) * pos.count + Math.floor(key / pos.count)))
       throw Error("Unclosed surface");
@@ -97,16 +111,31 @@ export function parts(d: Design) {
     }),
   ];
   return items.map((g, i) => {
-    check(g);
-    const obj = new T.Mesh(
-      g,
-      new T.MeshStandardMaterial({
-        color: [0x757980, 0xffb75e, 0xddd9d1][i] ?? 0xb2b4b8,
-        flatShading: true,
-      }),
-    );
-    obj.name = ["Wall plate", "Wire tube", "Front cover", ...names][i];
-    return obj;
+    validateMesh(g);
+    return makeMesh(g, i);
+  });
+}
+function makeMesh(g: T.BufferGeometry, i: number) {
+  const obj = new T.Mesh(
+    g,
+    new T.MeshStandardMaterial({
+      color: [0x757980, 0xffb75e, 0xddd9d1][i] ?? 0xb2b4b8,
+      flatShading: true,
+    }),
+  );
+  obj.name = ["Wall plate", "Wire tube", "Front cover", ...names][i];
+  return obj;
+}
+export type PackedMesh = {
+  position: Float32Array;
+  index: Uint16Array | Uint32Array;
+};
+export function unpack(items: PackedMesh[]) {
+  return items.map(({ position, index }, i) => {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.BufferAttribute(position, 3));
+    g.setIndex(new T.BufferAttribute(index, 1));
+    return makeMesh(g, i);
   });
 }
 export function guide(height: number, diameter: number) {
