@@ -14,7 +14,7 @@ test("automatic LED position adapts to artwork and rejects a blank mask", () => 
     const ranked = rankDesigns(pixels, 128, false, 750);
     assert.deepEqual(
       ranked.map(({ box }) => box.height).sort((a, b) => a - b),
-      [60, 66, 72, 78, 84, 90],
+      [72, 78, 84, 90],
     );
     assert.ok(
       ranked.every(

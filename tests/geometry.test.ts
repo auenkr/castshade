@@ -7,15 +7,14 @@ import {
   design,
   lit,
   outer,
-  R,
-  postGap,
   plate,
   lid,
   cols,
   connect,
   N,
 } from "../src/editor/geometry.ts";
-import { parts, assembly, archive } from "../src/editor/model.ts";
+import { ledSpec, stackDepth } from "../src/editor/led.ts";
+import { ledAssembly, parts, assembly, archive } from "../src/editor/model.ts";
 const white = new Uint8ClampedArray(N * N * 4).fill(255);
 test("reject uniform art, hidden art and dimensions outside the calibrated range", () => {
   for (const invert of [true, false])
@@ -67,8 +66,8 @@ test("direction, scale and supported extremes", () => {
       const objects = assembly(parts(d), height, false);
       const bounds = objects.map((obj) => new T.Box3().setFromObject(obj));
       const near = (v: number, w: number) => assert.ok(Math.abs(v - w) < 1e-4);
-      near(bounds[1].min.z, plate);
-      near(bounds[1].max.z, height - postGap);
+      near(bounds[1].min.z, height + stackDepth);
+      near(bounds[1].max.z, lid(height));
       near(bounds[2].min.z, lid(height));
       for (const box of bounds.slice(3)) {
         near(box.min.z, plate);
@@ -237,10 +236,42 @@ test("compact box fits the projected circle and keeps the post out of the apertu
   assert.ok(Math.abs(size.y - 60) < 1e-4);
   assert.ok(Math.abs(size.z - 83.4) < 1e-4);
   assert.ok(Math.abs(size.x / d.diameter - 0.08) < 1e-6);
+  const electronics = ledAssembly(d.height, "#fff");
+  const lens = new T.Box3().setFromObject(
+    electronics.getObjectByName(ledSpec.part)!,
+  );
+  const board = new T.Box3().setFromObject(
+    electronics.getObjectByName("Carrier")!,
+  );
   const post = new T.Box3().setFromObject(components[1]);
-  const postRadius = post.max.x;
-  for (const h of [60, 72, 90]) {
-    const postShadow = (postRadius * h) / postGap;
-    assert.ok(postShadow < R);
+  assert.equal(lens.min.z, d.height);
+  assert.equal(board.max.z, post.min.z);
+  assert.equal(post.max.z, lid(d.height));
+  assert.equal(new T.Box3().setFromObject(electronics).min.z, d.height);
+  // Measure the printed recess from the wall, both on and off the cable path.
+  for (const [x, y, depth] of [
+    [0, 1, 1.2],
+    [0, 29.9, 1.2],
+    [1.1, 20, 0],
+    [0, -2, 0],
+  ]) {
+    const ray = new T.Raycaster(new T.Vector3(x, y, 0), new T.Vector3(0, 0, 1));
+    const hit = ray.intersectObject(components[2], false)[0];
+    assert.ok(Math.abs(hit.distance - lid(d.height) - depth) < 1e-4);
   }
+  // Hold the wall plate and panels fixed, then add the complete light module.
+  const withoutMount = simulate(
+    [components[0], ...components.slice(3)],
+    d.height,
+    d.diameter,
+  );
+  const withMount = simulate(
+    [
+      ...components,
+      ...electronics.children.filter((m): m is T.Mesh => m instanceof T.Mesh),
+    ],
+    d.height,
+    d.diameter,
+  );
+  assert.deepEqual(withMount, withoutMount);
 });

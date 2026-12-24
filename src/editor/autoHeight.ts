@@ -1,5 +1,6 @@
 import { design, isDark, lit, N, type Design } from "./geometry.ts";
 import { excludedWidth } from "./simulator.ts";
+import { ledSpec } from "./led.ts";
 import { spread } from "./lighting.ts";
 
 export const maxLedHeight = 90;
@@ -17,6 +18,9 @@ export function rankDesigns(
   const sharpest = spread(diameter / 2, maxLedHeight);
   let failure: unknown;
   for (let height = maxLedHeight; height >= 60; height -= 6) {
+    // Keep the entire light circle inside the nominal half-intensity cone.
+    if (diameter / 2 > height * Math.tan((ledSpec.halfAngle * Math.PI) / 180))
+      continue;
     let box: Design;
     try {
       box = design(pixels, threshold, invert, height, diameter);

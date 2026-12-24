@@ -39,6 +39,11 @@ try {
     );
     return files;
   };
+  const saveProjection = async (name) => {
+    const png = p.waitForEvent("download");
+    await p.getByText("4K PNG").click();
+    await (await png).saveAs(join(dir, name + "-4K.png"));
+  };
   // Hold generation to prove the wall responds independently of the worker.
   await p.addInitScript(() => {
     const send = Worker.prototype.postMessage;
@@ -72,6 +77,8 @@ try {
   await p.locator('.wall canvas[width="800"]').waitFor();
   await verified.waitFor();
   assert.equal(await p.locator(".source b").innerText(), "Throne.svg");
+  await save("Throne");
+  await saveProjection("Throne");
   await p.goto(server.resolvedUrls.local[0]);
   await verified.waitFor();
   assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
@@ -104,6 +111,19 @@ try {
   await p.keyboard.press("Escape");
   await tooltip.waitFor({ state: "hidden" });
   const original = await save("sample");
+  const instructions = new TextDecoder().decode(original["Assembly.txt"]);
+  assert.match(instructions, /Kingbright APT1608QWF\/D/);
+  assert.match(instructions, /7.25 mm tube/);
+  assert.match(instructions, /20 mA/);
+  assert.equal(
+    await p
+      .getByRole("button", { name: "White LED", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await p.getByRole("button", { name: "Rose LED" }).click();
+  await saveProjection("Rose");
+  await p.getByRole("button", { name: "White LED", exact: true }).click();
   // Reproduce the screenshot and the 32 cm setting using actual slider events.
   const scale = p.locator('aside [aria-label="Image scale"]');
   const diameter = p.locator(
@@ -150,19 +170,22 @@ try {
   await verified.waitFor();
   assert.equal(await diameter.getAttribute("aria-valuenow"), "90");
   assert.match(
-    await p.locator(".settingHelp").first().innerText(),
+    await p
+      .locator(".settingHelp")
+      .filter({ hasText: "Box depth" })
+      .innerText(),
     /Box depth [0-9]+\.4 mm/,
   );
   await p.getByTitle("Reset settings").click();
   await verified.waitFor();
   assert.equal(await diameter.getAttribute("aria-valuenow"), "75");
   const light = p.locator(".light");
-  const warm = await light.evaluate(
+  const white = await light.evaluate(
     (el) => getComputedStyle(el).backgroundImage,
   );
   await p.getByRole("button", { name: "Blue LED" }).click();
   assert.notEqual(
-    warm,
+    white,
     await light.evaluate((el) => getComputedStyle(el).backgroundImage),
   );
   await p.getByLabel("Custom LED color").fill("#4bff96");
@@ -315,9 +338,12 @@ try {
   assert.ok(height >= 60 && height <= 90);
   assert.ok(guide.includes((height + 11.4).toFixed(1) + " mm"));
   assert.ok(
-    (await p.locator(".settingHelp").first().innerText()).includes(
-      (height + 11.4).toFixed(1) + " mm",
-    ),
+    (
+      await p
+        .locator(".settingHelp")
+        .filter({ hasText: "Box depth" })
+        .innerText()
+    ).includes((height + 11.4).toFixed(1) + " mm"),
   );
   const simulated = simulate(
     assembly(reloaded, height, false),

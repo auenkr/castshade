@@ -9,7 +9,6 @@ export const R = 28.8,
   cols = 120,
   defaultDiameterCM = 75,
   maxDiameterCM = 90,
-  postGap = 13,
   mountSpacing = 32,
   N = 800;
 export const names = ["Top", "Right", "Bottom", "Left"];

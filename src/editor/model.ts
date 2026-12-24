@@ -1,3 +1,4 @@
+import { ledSpec, stackDepth } from "./led.ts";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -5,7 +6,6 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { zipSync, strToU8 } from "fflate";
 import {
   axes,
-  postGap,
   mountSpacing,
   lid,
   names,
@@ -78,13 +78,13 @@ function hardware(post: boolean, height: number) {
     p.absarc(x, 0, r, 0, Math.PI * 2, true);
     shape.holes.push(p);
   }
-  hole(0, 2.5);
+  if (post) hole(0, 2.5);
   if (!post) {
     hole(-mountSpacing / 2, 2.2);
     hole(mountSpacing / 2, 2.2);
   }
   const g = new T.ExtrudeGeometry(shape, {
-    depth: post ? height - postGap - plate : plate,
+    depth: post ? lid(height) - height - stackDepth : plate,
     bevelEnabled: false,
     curveSegments: 32,
   });
@@ -92,18 +92,79 @@ function hardware(post: boolean, height: number) {
   g.deleteAttribute("uv");
   return mergeVertices(g);
 }
-export function parts(d: Design) {
-  const cap = new T.BoxGeometry(outer * 2, outer * 2, plate).translate(
-    0,
-    0,
-    plate / 2,
+// Print outside face down. A blind groove on the inside carries the pair
+// from the center bore to the top edge without cutting the outside skin.
+function frontCover() {
+  const w = ledSpec.channelWidth / 2,
+    z = plate - ledSpec.channelDepth;
+  const corners = (r: number, bottom: number, top: number, h: number) => [
+    -r,
+    bottom,
+    h,
+    r,
+    bottom,
+    h,
+    r,
+    top,
+    h,
+    -r,
+    top,
+    h,
+  ];
+  const groove = (h: number) => [
+    w,
+    outer,
+    h,
+    -w,
+    outer,
+    h,
+    w,
+    -w,
+    h,
+    -w,
+    -w,
+    h,
+  ];
+  const g = new T.BufferGeometry();
+  g.setAttribute(
+    "position",
+    new T.Float32BufferAttribute(
+      [
+        ...corners(outer, -outer, outer, 0),
+        ...corners(outer, -outer, outer, plate),
+        ...groove(plate),
+        ...groove(z),
+      ],
+      3,
+    ),
   );
-  cap.deleteAttribute("normal");
-  cap.deleteAttribute("uv");
+  const faces: number[] = [];
+  function quad(a: number, b: number, c: number, d: number) {
+    faces.push(a, b, c, a, c, d);
+  }
+  quad(3, 2, 1, 0);
+  quad(0, 1, 5, 4);
+  quad(1, 2, 6, 5);
+  quad(3, 0, 4, 7);
+  // Upper edge, split around the cable exit.
+  quad(3, 7, 9, 13);
+  quad(2, 12, 8, 6);
+  quad(2, 3, 13, 12);
+  quad(4, 5, 10, 11);
+  quad(5, 6, 8, 10);
+  quad(4, 11, 9, 7);
+  quad(10, 8, 12, 14);
+  quad(11, 10, 14, 15);
+  quad(9, 11, 15, 13);
+  quad(14, 12, 13, 15);
+  g.setIndex(faces);
+  return g;
+}
+export function parts(d: Design) {
   const items = [
     hardware(false, d.height),
     hardware(true, d.height),
-    mergeVertices(cap),
+    frontCover(),
     ...d.panels.map((p) => {
       const { points, faces } = panelMesh(p, d.height);
       const g = new T.BufferGeometry();
@@ -147,13 +208,15 @@ export function boxDimensions(height: number) {
 export function guide(height: number, diameter: number) {
   return `Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
-1. Print seven parts in mm as supplied using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin bridges and sloped cuts in your slicer. Keep the four panels labeled as you remove them.
+1. Print seven parts in mm as supplied (front cover groove up) using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin bridges and sloped cuts in your slicer. Keep the four panels labeled as you remove them.
 
-2. Use a suitable wall fixing through each Ø4.4 mm hole, ${mountSpacing} mm apart horizontally. Seat the rear plate flush on a flat wall. Feed insulated extra-low-voltage leads through the wall behind the Ø5 mm center hole. Check for hidden utilities before drilling. No mains wiring inside the box.
+2. Seat the rear plate flush against the wall with suitable fixings through the two Ø4.4 mm holes, ${mountSpacing} mm apart. Check for hidden utilities before drilling.
 
-3. Glue the Ø8 mm hollow post over the center hole. Route both wires up its Ø5 mm bore. Secure a tiny, current-limited radial LED on insulated leads with its emitting center ${postGap} mm above the post. Use an approximately 1 mm emitting area to limit blur at this magnification. Keep the leads centered and secure. Use a low-power source that emits sideways and back toward the wall in all directions. Test coverage and temperature with an external low-voltage supply.
+3. Use one ${ledSpec.part} white LED on a separate Ø10 × 1 mm round PCB with rear contacts inside the Ø5 mm bore. Use the manufacturer footprint (two 0.8 × 0.8 mm pads with 0.85 mm gap). Center the LED horizontally, long axis left to right. Solder the LED and leads before mounting. Use an external regulated 20 mA constant-current LED driver with suitable voltage compliance (3.3 V typical, 4 V maximum forward drop at 20 mA). Observe polarity. Never connect directly to 5 V or mains.
 
-4. Looking at the wall, fit Top, Right, Bottom and Left clockwise. The print-bed face goes outside. The narrow solid band at print Y = 0 meets the wall plate. The wide solid band meets the front cover. Dry-fit the 45° corners, tape and test in the dark, then bond the edges. Secure the opaque cover after checking alignment. Avoid adhesive in the openings.`;
+Glue the PCB back to one end of the Ø8 × ${(lid(height) - height - stackDepth).toFixed(2)} mm tube. Feed two fine insulated leads (each ≤0.6 mm OD) through the bore. Lay them in the 2 × 1.2 mm inner cover groove, exiting at the top edge. Center the tube over the groove start and bond it to the inside of the cover. The LED lens must face the wall, ${height} mm from it. Check the spacing before bonding and keep glue off the lens. Provide strain relief and seal the cable exit against light leaks.
+
+4. Looking at the wall, fit Top, Right, Bottom and Left clockwise. The print-bed face goes outside. The narrow solid band at print Y = 0 meets the wall plate. The wide solid band meets the front cover. Dry-fit the 45° corners, tape and test coverage and temperature in the dark, then bond the edges. Secure the opaque cover after checking alignment. Avoid adhesive in the openings.`;
 }
 export function archive(items: ReturnType<typeof parts>, instructions: string) {
   const files: Record<string, Uint8Array> = {
@@ -189,9 +252,11 @@ export function assembly(
   return items.map((item, i) => {
     const obj = item.clone();
     if (i === 0) obj.position.z = -gap;
-    if (i === 1) obj.position.z = plate;
+    if (i === 1)
+      obj.position.set(split ? 103 : 0, 0, height + stackDepth + gap);
     if (i === 2) {
-      obj.position.z = lid(height) + gap;
+      obj.rotation.y = Math.PI;
+      obj.position.z = lid(height) + plate + gap;
       obj.position.x = split ? 103 : 0;
     }
     if (i >= 3) {
@@ -208,6 +273,73 @@ export function assembly(
     obj.updateMatrixWorld();
     return obj;
   });
+}
+
+// Purchased components are for inspection only. Keep them out of the STL.
+export function ledAssembly(height: number, color: string) {
+  const group = new T.Group();
+  const spec = ledSpec;
+  function add(
+    name: string,
+    shape: T.BufferGeometry,
+    material: T.Material,
+    x: number,
+    y: number,
+    z: number,
+  ) {
+    const mesh = new T.Mesh(shape, material);
+    mesh.name = name;
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  }
+  const lensDepth = spec.depth - spec.base;
+  add(
+    spec.part,
+    new T.BoxGeometry(spec.lensWidth, spec.height, lensDepth),
+    new T.MeshBasicMaterial({ color }),
+    0,
+    0,
+    height + lensDepth / 2,
+  );
+  add(
+    "Substrate",
+    new T.BoxGeometry(spec.width, spec.height, spec.base),
+    new T.MeshStandardMaterial({ color: 0xe6dfcb }),
+    0,
+    0,
+    height + spec.depth - spec.base / 2,
+  );
+  add(
+    "Carrier",
+    new T.CylinderGeometry(
+      spec.boardRadius,
+      spec.boardRadius,
+      spec.boardDepth,
+      64,
+    ),
+    new T.MeshStandardMaterial({ color: 0x286956 }),
+    0,
+    0,
+    height + spec.depth + spec.boardDepth / 2,
+  ).rotation.x = Math.PI / 2;
+  for (const sign of [-1, 1]) {
+    const x = sign * 0.45;
+    const z = lid(height) + ledSpec.channelDepth / 2;
+    const path = new T.CurvePath<T.Vector3>();
+    const bend = new T.Vector3(x, 0, z);
+    path.add(new T.LineCurve3(new T.Vector3(x, 0, height + stackDepth), bend));
+    path.add(new T.LineCurve3(bend, new T.Vector3(x, outer, z)));
+    add(
+      "Insulated lead",
+      new T.TubeGeometry(path, 80, 0.25, 8, false),
+      new T.MeshStandardMaterial({ color: sign > 0 ? 0xc84332 : 0x272729 }),
+      0,
+      0,
+      0,
+    );
+  }
+  return group;
 }
 
 export function render(
@@ -243,24 +375,17 @@ export function render(
   scene.add(light, new T.HemisphereLight(0xffffff, 0x807870, 1.65));
   const built = assembly(items, height, split);
   scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 4));
-  const led = new T.Mesh(
-    new T.SphereGeometry(2.5),
-    new T.MeshBasicMaterial({ color: ledColor }),
+  const electronics = ledAssembly(height, ledColor);
+  electronics.position.set(split ? 103 : 0, 0, split ? 22 : 0);
+  scene.add(electronics);
+  const glow = new T.SpotLight(ledColor, 4200, 0, Math.PI / 2, 0.6);
+  glow.position.set(
+    electronics.position.x,
+    0,
+    height + electronics.position.z - 0.05,
   );
-  led.position.z = height;
-  const glow = new T.PointLight(ledColor, 4200);
-  glow.position.copy(led.position);
-  scene.add(led, glow);
-  const leads = [-1, 1].map((x) => {
-    const wire = new T.Mesh(
-      new T.CylinderGeometry(0.35, 0.35, postGap),
-      new T.MeshBasicMaterial({ color: 0x373737 }),
-    );
-    wire.rotation.x = Math.PI / 2;
-    wire.position.set(x, 0, height - postGap / 2);
-    scene.add(wire);
-    return wire;
-  });
+  glow.target.position.set(electronics.position.x, 0, 0);
+  scene.add(glow, glow.target);
   const draw = () => r.render(scene, camera);
   controls.addEventListener("change", draw);
   const observer = new ResizeObserver(() => {
@@ -277,10 +402,11 @@ export function render(
   return () => {
     observer.disconnect();
     controls.dispose();
-    for (const obj of [led, ...leads]) {
-      obj.geometry.dispose();
-      obj.material.dispose();
-    }
+    for (const obj of electronics.children)
+      if (obj instanceof T.Mesh) {
+        obj.geometry.dispose();
+        obj.material.dispose();
+      }
     r.dispose();
     r.domElement.remove();
   };

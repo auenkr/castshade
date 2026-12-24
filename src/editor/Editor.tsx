@@ -127,7 +127,7 @@ type Verified = {
 };
 export function Editor({ throne }: { throne: boolean }) {
   const sample = throne ? samples.throne : samples.default;
-  const [led, setLed] = useState(colors[throne ? 2 : 0][1]);
+  const [led, setLed] = useState(colors[1][1]);
   const [choice, choose] = useState<Selection>({
     file: sample,
     mode: "tones",
@@ -175,7 +175,7 @@ export function Editor({ throne }: { throne: boolean }) {
       inverse: false,
       diameter: defaultDiameterCM,
     });
-    setLed(colors[0][1]);
+    setLed(colors[1][1]);
     Z(100);
     P(false);
     setCutaway(false);
@@ -504,7 +504,7 @@ export function Editor({ throne }: { throne: boolean }) {
             </h2>
             <div className="space-y-3">
               <div className="row">
-                LED color <output>{led.toUpperCase()}</output>
+                Preview color <output>{led.toUpperCase()}</output>
               </div>
               <div className="swatches">
                 {colors.map(([name, value]) => (
@@ -527,6 +527,11 @@ export function Editor({ throne }: { throne: boolean }) {
                 </label>
               </div>
             </div>
+            <p className="settingHelp">
+              Kingbright APT1608QWF/D · White · 160°
+              <br />
+              Other colors are simulated.
+            </p>
             <Range
               label="Projection diameter"
               description={`${checking ? "Optimizing LED position…" : result ? `Box depth ${(lid(shownHeight) + plate).toFixed(1)} mm.` : ""} The ${(2 * outer) / 10} cm box spans ${((2 * outer * 10) / diameter).toFixed(1)}% of the light circle. The rim hides ${(excludedWidth(heightMM) / 10).toFixed(1)} cm at the center.${limits.minDiameter > 32 ? ` This crop needs at least ${limits.minDiameter} cm.` : ""}`}
@@ -736,10 +741,10 @@ export function Editor({ throne }: { throne: boolean }) {
         </h2>
         <p>
           The light passes through four patterned sides onto the same wall that
-          holds the box. The front cover hides the center. The preview assumes a
-          1 mm emitting area and estimates how the light fades and shadow edges
-          soften. Your LED beam, wall texture and reflections will affect the
-          result.
+          holds the box. The front cover hides the center. The preview uses the
+          Kingbright beam curve at 20 mA and estimates edge softness from its
+          1.1 × 0.8 mm lens face. Your LED beam, wall texture and reflections
+          will affect the result.
         </p>
         <p className="whitespace-pre-line">{instructions}</p>
         <p>

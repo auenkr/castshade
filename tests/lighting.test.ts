@@ -39,3 +39,17 @@ test("edge transition increases with distance while the geometric mask stays bin
   assert.ok(transition(80) > transition(280));
   assert.ok(spread(190, 60) > spread(190, 90));
 });
+
+import { beam, wallLux } from "../src/editor/led.ts";
+test("Kingbright beam and inverse-square wall illuminance at 20 mA", () => {
+  assert.equal(beam(0), 1);
+  assert.equal(beam(80), 0.5);
+  assert.equal(beam(-80), 0.5);
+  assert.equal(beam(95), 0);
+  assert.equal(wallLux(0, 1000), 0.25);
+  assert.equal(wallLux(0, 500), 1);
+  assert.ok(
+    Math.abs(wallLux(100, 100) - (0.25 * 0.872) / Math.SQRT2 / 0.02) < 1e-8,
+  );
+  assert.ok(spread(200, 90) > spread(200, 90, true));
+});

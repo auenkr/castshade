@@ -13,35 +13,39 @@
 <text class="dim" x="173" y="70" text-anchor="middle">60</text>
 <text class="dim" text-anchor="middle" transform="translate(28 211) rotate(-90)">60</text>
 <path d="M81 211H265M173 115V307" stroke="#91adbd" stroke-dasharray="4 5"/>
-<g fill="white" stroke="#345a6d" stroke-width="1.6"><circle cx="115.4" cy="211" r="7.92"/><circle cx="230.6" cy="211" r="7.92"/><circle cx="173" cy="211" r="9" fill="#ffdf95"/></g>
+<g fill="white" stroke="#345a6d" stroke-width="1.6"><circle cx="115.4" cy="211" r="7.92"/><circle cx="230.6" cy="211" r="7.92"/></g>
 <path class="ext" d="M115.4 199V148M230.6 199V148"/>
 <path class="line" d="M115.4 155H230.6"/>
 <text x="173" y="144" text-anchor="middle" class="dim">32</text>
-<path class="ext" d="M173 220V256"/>
-<text x="173" y="274" text-anchor="middle">Ø5 wire hole</text>
+
+
 <text x="173" y="348" text-anchor="middle">2 × Ø4.4 mounting holes</text>
 <text x="173" y="368" text-anchor="middle" class="note">32 apart, center to center</text>
 <rect x="341" y="94" width="20" height="234" fill="url(#wall)"/>
 <path stroke="#78919e" d="M361 94V328"/>
 <text transform="translate(335 211) rotate(-90)" text-anchor="middle" class="note">Wall</text>
-<rect x="361" y="103" width="300.24" height="216" fill="#fff9e9"/>
-<g class="body"><path d="M361 103h8.64v99H361ZM361 220h8.64v99H361Z"/><rect x="652.6" y="103" width="8.64" height="216"/><path d="M369.64 103H652.6v4.32H369.64ZM369.64 319H652.6v-4.32H369.64Z"/>
-<path d="M369.64 196.6H573.4V202H369.64ZM369.64 220H573.4V225.4H369.64Z"/></g>
-<path d="M361 208H615M361 214H615" stroke="#936430" fill="none" stroke-width="1.8"/>
-<path d="M620.2 211L497 108M620.2 211L497 314M620.2 211L588 108M620.2 211L588 314" stroke="#efa827" stroke-width="1.2" stroke-dasharray="5 4"/>
-<circle cx="620.2" cy="211" r="19" fill="#ffdf7799"/><circle cx="620.2" cy="211" r="8" fill="#ffc248" stroke="#a5570c" stroke-width="1.7"/>
-<text x="619" y="178" text-anchor="middle" style="font-weight:bold;fill:#844a08">LED</text>
-<path class="ext" d="M361 92V65M661.24 98V65"/>
-<path class="line" d="M361 76H661.24"/>
-<text class="dim" text-anchor="middle" x="511" y="70">83.4 overall</text>
-<path class="ext" d="M369.64 193V157M573.4 193V157"/>
-<path class="line" d="M369.64 165H573.4"/>
-<text class="dim" x="471" y="154" text-anchor="middle">56.6 tube</text>
-<path class="ext" d="M573.4 230V258M620.2 222V363M361 332V363"/>
-<path class="line" d="M573.4 251H620.2M361 353H620.2"/>
-<text class="dim" x="596.8" y="244" text-anchor="middle">13</text>
-<text class="dim" x="490.6" y="345" text-anchor="middle">72 to LED center</text>
-<text x="469" y="255" text-anchor="middle">Ø8 post · Ø5 bore</text>
+<rect x="361" y="121" width="304.2" height="180" fill="#fff9e9"/>
+<g class="body">
+<rect x="361" y="121" width="7.2" height="180"/>
+<path d="M368.2 121H658V124.6H368.2ZM368.2 301H658V297.4H368.2Z"/>
+<path d="M661.6 121H665.2V301H658V214H661.6Z"/>
+<path d="M636.25 199H658V203.5H636.25ZM636.25 218.5H658V223H636.25Z"/>
+</g>
+<path d="M636.25 211H659.8V108" stroke="#936430" fill="none" stroke-width="1.8"/>
+<rect x="633.25" y="196" width="3" height="30" fill="#237968"/>
+<rect x="631" y="209.8" width="2.25" height="2.4" fill="#ffac32"/>
+<path d="M631 211L436 124M631 211L436 297M631 211L608 124M631 211L608 297" stroke="#efa827" stroke-width="1.2" stroke-dasharray="5 4"/>
+<path class="ext" d="M361 92V65M665.2 98V65"/>
+<path class="line" d="M361 76H665.2"/>
+<text class="dim" text-anchor="middle" x="513" y="70">101.4 overall</text>
+<text x="646" y="109" text-anchor="end">Wire exit</text>
+<path class="ext" d="M616 174H647V199M616 211H631M616 250H635V226"/>
+<g text-anchor="end" class="fine"><text x="610" y="178">Ø8 × 7.25 tube · Ø5 bore</text>
+<text x="610" y="215">Wall-facing 0603 LED</text>
+<text x="610" y="254">Ø10 × 1 carrier PCB</text></g>
+<path class="ext" d="M631 226V363M361 332V363"/>
+<path class="line" d="M361 353H631"/>
+<text class="dim" x="496" y="345" text-anchor="middle">90 to LED lens</text>
 <path d="M23 385H697" stroke="#c3d4df"/>
-<text x="360" y="410" text-anchor="middle" class="note">Wall plate 2.4  +  patterned sides 78.6  +  front cover 2.4  =  83.4 mm</text>
+<text x="360" y="410" text-anchor="middle" class="note">Wall plate 2.4  +  patterned sides 96.6  +  front cover 2.4  =  101.4 mm</text>
 </svg>
