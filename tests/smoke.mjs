@@ -2,7 +2,7 @@ import { Mesh } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
 import { assembly, partNames } from "../src/editor/model.ts";
 import { gunzipSync } from "node:zlib";
-import { penumbra } from "../src/editor/lighting.ts";
+import { penumbra, shade } from "../src/editor/lighting.ts";
 import { HD, simulate } from "../src/editor/simulator.ts";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -377,7 +377,7 @@ try {
     750,
     HD,
   );
-  const expected = penumbra(simulated, height, 750);
+  const expected = shade(penumbra(simulated, height, 750), height, 750);
   const packed = await p.locator(".wall canvas").evaluate(async (c) => {
     if (
       c.width !== 4096 ||

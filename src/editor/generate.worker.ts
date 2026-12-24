@@ -1,4 +1,4 @@
-import { penumbra, wallRGB } from "./lighting";
+import { penumbra, shade, wallRGB } from "./lighting";
 import { projectionIssue } from "./validation";
 import { rankDesigns, maxLedHeight } from "./autoHeight";
 import { projectionLimits } from "./geometry";
@@ -25,7 +25,7 @@ export type Response =
       bridges: number;
     };
 function renderShadow(detail: Uint8Array, height: number, diameter: number) {
-  const alpha = penumbra(detail, height, diameter);
+  const alpha = shade(penumbra(detail, height, diameter), height, diameter);
   const shadow = new Uint8ClampedArray(detail.length * 4);
   for (let i = 0; i < detail.length; i++) {
     shadow[4 * i] = wallRGB[0];

@@ -2,12 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as T from "three";
-import { ledSpec } from "../src/editor/led.ts";
-import { penumbra } from "../src/editor/lighting.ts";
+import { ledSpec, wallLux } from "../src/editor/led.ts";
+import { lightLevel, penumbra, shade } from "../src/editor/lighting.ts";
 import { excludedWidth, simulate } from "../src/editor/simulator.ts";
 import {
   bounced,
   direct,
+  emit,
   install,
   random,
   readZip,
@@ -81,6 +82,81 @@ for (const [name, least] of [
       }
     t.diagnostic(`mean difference ${((100 * difference) / cells).toFixed(1)}%`);
     assert.ok(difference / cells < 0.035);
+    // What the screen shows, against the traced light with the same exposure.
+    // This includes the edge of the circle and the corners of the image.
+    const opacity = shade(soft, height, diameter);
+    const shown = new Float32Array(n * n);
+    opacity.forEach((v, i) => {
+      const x = (i % size) + 0.5 - size / 2,
+        y = Math.floor(i / size) + 0.5 - size / 2;
+      const cell = Math.floor(i / size / 16) * n + Math.floor((i % size) / 16);
+      shown[cell] +=
+        ((1 - v / 255) *
+          lightLevel((2 * Math.hypot(x, y)) / size, height, diameter)) /
+        256;
+    });
+    let brightness = 0,
+      compared = 0;
+    const edge = [0, 0];
+    for (let i = 0; i < n * n; i++) {
+      const [x, y] = at(i),
+        distance = Math.hypot(x, y);
+      if (Math.max(Math.abs(x), Math.abs(y)) < excludedWidth(height) / 2 + 4)
+        continue;
+      const traced = Math.sqrt(
+        1 - Math.exp(-0.17 * wallLux(distance, height) * real[i]),
+      );
+      const error = Math.abs(traced - shown[i]);
+      brightness += error;
+      compared++;
+      if (Math.abs((2 * distance) / diameter - 0.95) < 0.15) {
+        edge[0] += error;
+        edge[1]++;
+      }
+    }
+    t.diagnostic(
+      `displayed brightness differs by ${((100 * brightness) / compared).toFixed(1)}%, near the edge ${((100 * edge[0]) / edge[1]).toFixed(1)}% of full scale`,
+    );
+    assert.ok(brightness / compared < 0.025);
+    assert.ok(edge[0] / edge[1] < 0.025);
+
+    // The corner joints must not leak a line of light past the picture.
+    const p = [0, 0, 0],
+      corner = random(9);
+    let leaked = 0,
+      rays = 0;
+    for (const [sx, sy] of [
+      [1, 1],
+      [1, -1],
+      [-1, -1],
+      [-1, 1],
+    ])
+      for (let k = 0; k < 60; k++)
+        for (let j = -12; j <= 12; j++) {
+          const far = diameter * (0.53 + k * 0.02);
+          const x = (sx * far) / Math.SQRT2 + sy * j,
+            y = (sy * far) / Math.SQRT2 - sx * j;
+          for (let s = 0; s < 8; s++) {
+            emit({ height: lens }, x, y, 0, corner, p);
+            rays++;
+            if (
+              trace(x, y, 0, p[0] - x, p[1] - y, p[2], 0.999999, true)
+                .triangle < 0
+            )
+              leaked++;
+          }
+        }
+    t.diagnostic(`corner leak ${((100 * leaked) / rays).toFixed(2)}%`);
+    assert.ok(leaked / rays < 0.002);
+
+    // The datasheet does not say where the light leaves the lens. This is the
+    // worst case, with all of it from the front face.
+    const flat = score(
+      visible(trace, { height: lens, flat: true }, diameter, n, 64),
+      preview,
+    );
+    t.diagnostic(`front face only ${(100 * flat).toFixed(1)}%`);
+    assert.ok(flat > 0.9);
     for (const [label, z, x] of [
       ["0.15 mm too close", lens - 0.15, 0],
       ["0.15 mm too far", lens + 0.15, 0],

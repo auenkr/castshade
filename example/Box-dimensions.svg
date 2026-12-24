@@ -38,14 +38,14 @@
 <rect x="361" y="121" width="7.2" height="180"/>
 <path d="M368.2 127.3h30v13.5h-30ZM368.2 294.7h30v-13.5h-30Z" fill="#7699aa"/>
 <path d="M368.5 121H657.7V127H368.5ZM368.5 301H657.7V295H368.5Z"/>
-<path d="M658 121H665.2V301H658V294.7H628V281.2H658V223H636.25V218.5H658V203.5H636.25V199H658V140.8H628V127.3H658Z"/>
+<path d="M658 121H665.2V301H658V294.7H628V281.2H658V223H635.8V218.5H658V203.5H635.8V199H658V140.8H628V127.3H658Z"/>
 </g>
 <g id="latches"><path id="latch" d="M377.8 120.3h3v7.4h-3ZM368.2 120.3h3v7.4h-3Z" fill="#fff9e9"/><path id="barb" d="M372.1 126.5h5.1v3.6l-.6 6.2h-4.2l-2.1-3.6v-.9l1.8-1.8Z" fill="#a5432f"/>
 <use href="#latch" transform="matrix(-1 0 0 1 1026.4 0)"/><use href="#barb" transform="matrix(-1 0 0 1 1026.4 0)"/></g>
 <use href="#latches" transform="matrix(1 0 0 -1 0 422)"/>
-<path d="M636.25 211H659.8V108" stroke="#936430" fill="none" stroke-width="1.8"/>
-<rect x="633.25" y="196" width="3" height="30" fill="#237968"/>
-<rect x="631" y="209.8" width="2.25" height="2.4" fill="#ffac32"/>
+<path d="M635.8 211H659.8V108" stroke="#936430" fill="none" stroke-width="1.8"/>
+<rect x="632.8" y="196" width="3" height="30" fill="#237968"/>
+<rect x="630.55" y="209.8" width="2.25" height="2.4" fill="#ffac32"/>
 <path d="M631 211L402 127M631 211L402 295M631 211L612 127M631 211L612 295" stroke="#efa827" stroke-width="1.2" stroke-dasharray="5 4"/>
 <path class="ext" d="M361 92V65M665.2 98V65"/>
 <path class="line" d="M361 76H665.2"/>

@@ -15,8 +15,10 @@ export const R = 28,
 // from the inside face of the plate or cover, depths from the inside face of a
 // side. Both ends of a side use the same shapes.
 export const joint = {
-  clearance: 0.1, // per face at the miters, both ends and the rims
+  clearance: 0.1, // per face at the miters and the rims
+  end: 0.2, // at both ends of each side
   fit: 0.15, // around each key and latch
+  seat: 0.03, // beside the key faces that set the length of the box
   rimHeight: 10,
   rimWidth: 4.5,
   pocket: 3.5, // depth of the closed sockets in the rim
@@ -43,7 +45,12 @@ export const latch = {
   lip: 1.15,
   floor: 0.4,
   release: 0.6, // travel that frees the barb
+  // The lip keeps the seated strip bent by this much. That pulls the side
+  // against the rim and its keys against their sockets, which removes play.
+  preload: 0.25,
 } as const;
+// A lip inside one end of every miter hides the straight gap to the next side.
+export const seal = { from: 26.9, to: 27.8, depth: 0.8, cells: 3 } as const;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [
   [0, 1],
@@ -489,9 +496,9 @@ export function panelMesh(panel: Panel, height: number) {
           const point = new Vector2(
             Math.abs(v.x) === R ? x - Math.sign(x) * clearance : x,
             v.y === plate
-              ? clearance
+              ? joint.end
               : v.y === lid(height)
-                ? top - clearance
+                ? top - joint.end
                 : height + (v.y - height) * scale - plate,
           );
           const next = loop[(i + 1) % loop.length];
@@ -553,6 +560,46 @@ export function panelMesh(panel: Panel, height: number) {
           ),
         ]),
       );
+  }
+  // Follow the solid cells along the miter, so the lip never covers a cut. Its
+  // ends lie on rays from the emitter, like every other cut.
+  const rows = panel.cells.length / cols;
+  const solid = (row: number) =>
+    row < rows &&
+    panel.cells
+      .subarray((row + 1) * cols - seal.cells, (row + 1) * cols)
+      .every(Boolean);
+  for (let from = 0; from < rows; from++) {
+    if (!solid(from)) continue;
+    let to = from;
+    while (solid(to + 1)) to++;
+    const heights = (row: number) =>
+      Array.from(
+        panel.stops.slice(cols - seal.cells),
+        (stop) => start + ((stop - start) * (row - 1)) / (rows - 2),
+      );
+    // Stay clear of the rims, and of the smoothed outline of an opening.
+    const low = from
+      ? Math.max(...heights(from)) + 0.3
+      : plate + joint.rimHeight + joint.clearance;
+    const high =
+      to < rows - 1
+        ? Math.min(...heights(to + 1)) - 0.3
+        : lid(height) - joint.rimHeight - joint.clearance;
+    from = to;
+    if (high - low < 0.4) continue;
+    post(
+      [0, seal.depth].map((depth) => {
+        const scale = (R - depth) / R;
+        const [a, b] = [low, high].map(
+          (z) => height - (height - z) * scale - plate,
+        );
+        return [
+          depth,
+          rectangle((seal.from + seal.to) / 2, (seal.to - seal.from) / 2, a, b),
+        ];
+      }),
+    );
   }
   for (const [x, y] of dots) {
     const floor = add(circle(x, y, 0.8), thickness - 0.6);

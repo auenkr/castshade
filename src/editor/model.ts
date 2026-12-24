@@ -114,7 +114,7 @@ export function guide(height: number, diameter: number) {
 
 1. Print six parts in mm as supplied (rims up, sides with the pegs up) using matte black filament. Lighter colors let stray light into the shadow. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin features and sloped cuts in your slicer. The wall plate and front cover fit every design. The four sides fit any design with the same ${height} mm LED distance.
 
-2. The box joins by shape alone, with no screws or glue. Each side has four square keys that carry the load and a springy latch at each end. PETG flexes better than PLA for the latches. Clear any stringing from the two slits at each end of a side, then test one side in the wall plate before printing the rest.
+2. The box joins by shape alone, with no screws or glue. Each side has four rectangular keys that carry the load and a springy latch at each end. PETG flexes better than PLA for the latches. Clear any stringing from the two slits at each end of a side, then test one side in the wall plate before printing the rest.
 
 3. Print Wall template.svg at 100% and verify its 20 mm scale. Use two level pan-head screws ${mountSpacing} mm apart with anchors appropriate to the wall and load. Check for hidden utilities before drilling. Use 3.5–4 mm shanks and 7–8.5 mm heads. Start with ${(plate + 0.2).toFixed(1)} mm under each head and adjust for a snug fit. Fit the lower Ø${mount.entry} mm openings over the heads and slide down ${mount.travel} mm into the ${mount.slot} mm slots.
 
@@ -124,7 +124,7 @@ Feed two fine insulated leads (each ≤0.6 mm OD) through the ${(lid(height) - h
 
 5. Dots on the inside of each side give its number. Looking at the wall, fit ${names.map((name, i) => `${name}: side ${i + 1}`).join(", ")}. The end with the dots goes against the front cover. Line up the pegs with the sockets in the wall plate and front cover, then press each end straight in until it clicks. Fit all four sides before hanging the box.
 
-6. To take a side off, slide a thin flat screwdriver into the slit beside the front cover and twist gently to push the springy strip away from the cover. Lift that end, then do the same beside the wall plate. The other sides stay in place. Sides made for a different LED distance do not fit.`;
+6. To take a side off, switch off the power and lift the box off its wall screws first. Each end of a side has a narrow gap at its very edge, beside the front cover or wall plate, and a second slit a little further in. Slide a thin flat screwdriver into the edge gap, about 10 mm to one side of the middle. On the top side this also keeps the blade away from the wires. Twist gently to push the springy strip away from the cover and lift that end. Then do the same at the wall plate. The other sides stay in place. Sides made for a different LED distance do not fit.`;
 }
 export function archive(items: ReturnType<typeof parts>, instructions: string) {
   const files: Record<string, Uint8Array> = {

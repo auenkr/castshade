@@ -70,9 +70,41 @@ export function penumbra(
   return a;
 }
 
-// Fixed display exposure across LED distances. Feather the aperture rim.
+// Fixed display exposure across LED distances.
+const exposure = (lux: number) => Math.sqrt(1 - Math.exp(-0.17 * lux));
+// Brightness of the unshaded wall. The simulated rim of the box already softens
+// the circle, so only the last 3% fades out to meet the wall color.
 export function lightLevel(t: number, height: number, diameter: number) {
-  const lux = wallLux((t * diameter) / 2, height);
-  const edge = Math.min(1, Math.max(0, (1 - t) / 0.32));
-  return Math.sqrt(1 - Math.exp(-0.17 * lux)) * edge * edge * (3 - 2 * edge);
+  const edge = Math.min(1, Math.max(0, (1 - t) / 0.03));
+  return (
+    exposure(wallLux((t * diameter) / 2, height)) * edge * edge * (3 - 2 * edge)
+  );
+}
+// Turn the blocked share of the lamp into the opacity of the shadow. Light adds
+// up on the wall before the eye or a camera sees it, so half of the light looks
+// brighter than half of the display range.
+export function shade(blocked: Uint8Array, height: number, diameter: number) {
+  const n = Math.sqrt(blocked.length),
+    steps = 512;
+  const table = new Uint8Array((steps + 1) * 256);
+  for (let i = 0; i <= steps; i++) {
+    const lux = wallLux((i / steps) * diameter * Math.SQRT1_2, height);
+    for (let v = 0; v < 256; v++)
+      table[i * 256 + v] = Math.round(
+        255 * (1 - exposure(lux * (1 - v / 255)) / exposure(lux)),
+      );
+  }
+  const out = new Uint8Array(blocked.length);
+  for (let i = 0; i < out.length; i++) {
+    const v = blocked[i];
+    if (v === 0 || v === 255) {
+      out[i] = v;
+      continue;
+    }
+    const x = (i % n) + 0.5 - n / 2,
+      y = Math.floor(i / n) + 0.5 - n / 2;
+    const r = Math.sqrt(x * x + y * y) / (n * Math.SQRT1_2);
+    out[i] = table[Math.round(r * steps) * 256 + v];
+  }
+  return out;
 }

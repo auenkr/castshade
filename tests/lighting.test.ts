@@ -10,10 +10,10 @@ test("illumination falls smoothly into wall color across settings and LED colors
       for (let i = 0; i <= 1100; i++) {
         const value = lightLevel(i / 1000, height, diameter);
         assert.ok(value <= previous && value >= 0);
-        assert.ok(previous - value < 0.01);
+        assert.ok(previous - value < 0.04);
         previous = value;
       }
-      assert.ok(lightLevel(0.98, height, diameter) < 0.01);
+      assert.ok(lightLevel(0.999, height, diameter) < 0.01);
       assert.equal(previous, 0);
       for (const color of ["#ff7396", "#61eece", "#ffcf8a"]) {
         const gradient = stops(color, height, diameter);

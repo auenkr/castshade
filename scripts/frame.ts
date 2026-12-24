@@ -36,15 +36,19 @@ export async function buildFrame() {
         .rotate([90, 0, -90])
         .translate([x + width / 2 + fit, r, plate]);
     const { barb, lip, floor, release } = latch;
-    // Set the lip back from the sloped underside of the barb.
-    const back = barb[1][0] + barb[0][1] - lip - joint.clearance - fit;
+    // The barb rests on this slope with the strip still slightly bent.
+    const back =
+      barb[1][0] + barb[0][1] - lip - joint.clearance + latch.preload;
     const sockets = union([
       ...[-key.x, key.x].map((x) =>
         socket(x, key.width, [
           [-1, key.low - fit],
           [pocket, key.low - fit],
-          [pocket, key.high + fit],
-          [-1, key.high + fit],
+          [pocket, key.high + 2 * fit],
+          [0.8, key.high + 2 * fit],
+          // The latches hold the key against this short face.
+          [0.5, key.high + joint.seat],
+          [-1, key.high + joint.seat],
         ]),
       ),
       socket(0, latch.width, [

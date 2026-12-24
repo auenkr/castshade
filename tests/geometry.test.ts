@@ -70,8 +70,8 @@ test("direction, scale and supported extremes", () => {
       near(bounds[1].min.z, lid(height) - joint.rimHeight);
       near(bounds[1].max.z, lid(height) + plate);
       for (const box of bounds.slice(2)) {
-        near(box.min.z, plate + joint.clearance);
-        near(box.max.z, lid(height) - joint.clearance);
+        near(box.min.z, plate + joint.end);
+        near(box.max.z, lid(height) - joint.end);
         assert.ok(box.min.x >= -outer - 0.0001 && box.max.y <= outer + 0.0001);
       }
     }

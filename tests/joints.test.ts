@@ -58,7 +58,47 @@ for (const [height, diameter] of [
       built.map((o) => o.name),
       partNames,
     );
-    const solids = built.map(solid);
+    const printed = built.map(solid);
+    const place = (m: Manifold, side: number) =>
+      m.rotate([
+        0,
+        0,
+        (Math.atan2(axes[side][1], axes[side][0]) * 180) / Math.PI,
+      ]);
+    const box = (x: number, y: number, z: number) =>
+      wasm.Manifold.cube([x, y, z], true);
+    // The barbs at the rear and front, apart from the side they grow from.
+    const sides = axes.map((_, side) => {
+      const panel = printed[side + 2];
+      const barbs = [
+        [plate, 1],
+        [lid(height), -1],
+      ].map(([from, away]) => ({
+        away,
+        part: panel.intersect(
+          place(
+            box(4, 9, 3.2).translate([R - 2.01, 0, from + 1.6 * away]),
+            side,
+          ),
+        ),
+      }));
+      return {
+        barbs,
+        rest: panel.subtract(wasm.Manifold.union(barbs.map((b) => b.part))),
+      };
+    });
+    // Once seated, the lip holds each strip slightly bent.
+    const bend = (b: { away: number; part: Manifold }, by: number) =>
+      b.part.translate([0, 0, b.away * by]);
+    const solids = [
+      ...printed.slice(0, 2),
+      ...sides.map((s) =>
+        wasm.Manifold.union([
+          s.rest,
+          ...s.barbs.map((b) => bend(b, latch.preload + 0.01)),
+        ]),
+      ),
+    ];
     for (let i = 0; i < 6; i++)
       for (let j = 0; j < i; j++)
         assert.ok(
@@ -69,27 +109,15 @@ for (const [height, diameter] of [
       const others = wasm.Manifold.union(
         solids.filter((_, i) => i !== side + 2),
       );
+      const { barbs, rest } = sides[side];
       const panel = solids[side + 2];
-      const place = (m: Manifold) =>
-        m.rotate([0, 0, (Math.atan2(ny, nx) * 180) / Math.PI]);
-      const box = (x: number, y: number, z: number) =>
-        wasm.Manifold.cube([x, y, z], true);
-      // The barbs at the rear and front, without the side they grow from.
-      const barbs = [
-        [plate, 1],
-        [lid(height), -1],
-      ].map(([from, away]) => ({
-        away,
-        part: panel.intersect(
-          place(box(4, 9, 3.2).translate([R - 2.01, 0, from + 1.6 * away])),
-        ),
-      }));
-      const rest = panel.subtract(
-        wasm.Manifold.union(barbs.map((b) => b.part)),
-      );
       const pull = (m: Manifold, out: number) =>
         overlap(m.translate([nx * out, ny * out, 0]), others);
-      for (const { part } of barbs) {
+      for (const barb of barbs) {
+        const { part } = barb;
+        // The seated lip bends the strip, even after the side moves in fully.
+        assert.ok(pull(part, 0) > 0.1);
+        assert.ok(pull(part, -joint.clearance) > 0.1);
         assert.ok(part.volume() > 40);
         // Each latch has little play and blocks the way out by itself.
         assert.ok(pull(part, 0.3) > 0.1, `${names[side]} latch is loose`);
@@ -112,32 +140,44 @@ for (const [height, diameter] of [
         (Math.asin((key.length + 0.1) / (length - key.high)) * 180) / Math.PI;
       barbs.forEach((lifted, end) => {
         const hinge = end ? plate : lid(height);
-        const slide = end ? 0.03 : -0.03; // within the end clearance
-        const tilt = (m: Manifold, angle: number, out: number) =>
+        const tilt = (m: Manifold, angle: number, out: number, slide: number) =>
           m
             .rotate([0, 0, (-Math.atan2(ny, nx) * 180) / Math.PI])
             .translate([-R, 0, -hinge])
             .rotate([0, end ? angle : -angle, 0])
-            .translate([R + out, 0, hinge + slide])
+            .translate([R + out, 0, hinge + (end ? -slide : slide)])
             .rotate([0, 0, (Math.atan2(ny, nx) * 180) / Math.PI]);
         const freed = (b: (typeof barbs)[number]) =>
           b.part.translate([0, 0, b.away * latch.release]);
         const held = barbs[1 - end];
+        const seated = bend(held, latch.preload + 0.15);
+        // The side finds its own place within its clearance as it turns.
+        const fits = (pieces: Manifold[], angle: number, out: number) =>
+          [0, 0.02, 0.04, 0.07].some((slide) =>
+            pieces.every(
+              (piece) => overlap(tilt(piece, angle, out, slide), others) < 1e-3,
+            ),
+          );
         for (const step of [0.25, 0.5, 0.75, 1])
-          for (const part of [rest, freed(lifted), held.part])
-            assert.ok(
-              overlap(tilt(part, free * step, 0.1 * step), others) < 1e-3,
-              `${names[side]} jams when tilted`,
-            );
+          assert.ok(
+            fits([rest, freed(lifted), seated], free * step, 0.1 * step),
+            `${names[side]} jams when tilted`,
+          );
         for (const out of [0.5, 1, 2, 3, 4, 8])
-          for (const part of [rest, freed(lifted), freed(held)])
-            assert.ok(
-              overlap(tilt(part, free, out), others) < 1e-3,
-              `${names[side]} jams on the way out`,
-            );
+          assert.ok(
+            fits([rest, freed(lifted), freed(held)], free, out),
+            `${names[side]} jams on the way out`,
+          );
       });
+      // The latches push the side away from both ends. Its keys almost touch
+      // their sockets there, so the box cannot stretch and the LED stays put.
+      for (const z of [-joint.seat - 0.03, joint.seat + 0.03])
+        assert.ok(
+          overlap(rest.translate([0, 0, z]), others) > 0.05,
+          `${names[side]} has play`,
+        );
       // Any other push meets the frame within the clearance.
-      const slack = joint.clearance + 0.05;
+      const slack = joint.end + 0.05;
       const sideways = joint.fit + 0.05;
       for (const [x, y, z] of [
         [-nx * slack, -ny * slack, 0],
@@ -159,6 +199,7 @@ for (const [height, diameter] of [
             0,
             z,
           ]),
+          side,
         );
         assert.ok(Math.abs(overlap(back, others) - back.volume()) < 0.01);
       }
