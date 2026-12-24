@@ -559,3 +559,136 @@ dialog::backdrop {
     right: 9px;
   }
 }
+.cropDialog {
+  width: min(850px, 94vw);
+  padding: 22px 26px;
+}
+.cropLayout,
+.cropDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.cropLayout .row {
+  font-size: 13px;
+}
+.cropLayout .row span {
+  font-size: 12px;
+  color: #bcbbc3;
+  line-height: 18px;
+}
+.cropLayout .row svg {
+  width: 14px;
+  height: 14px;
+}
+.cropStage {
+  width: 100%;
+}
+.estimate,
+.draftDisc {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 9px;
+  background: #171619;
+}
+.draftDisc {
+  width: 94%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.draftInfo {
+  position: absolute;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #222226e8;
+  text-align: center;
+  max-width: 95%;
+  font-size: 13px;
+}
+.cropDetails {
+  margin-top: 18px;
+  gap: 20px 18px;
+  align-items: center;
+}
+.cropAdjust {
+  display: grid;
+  gap: 12px;
+}
+.modes {
+  display: flex;
+  gap: 2px;
+  background: #171719;
+  padding: 3px;
+  border-radius: 8px;
+}
+.modes button {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.modes button[aria-pressed="true"] {
+  background: #3c3836;
+  color: var(--color-primary);
+}
+.cropDialog .cropNote {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 12px;
+  color: #b7b7bf;
+}
+.sourceActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sourceEdit kbd {
+  font:
+    11px "Inter Variable",
+    sans-serif;
+  color: #bbb;
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: #333338;
+}
+@media (max-height: 800px) and (min-width: 661px) {
+  .cropDialog {
+    width: min(730px, 94vw);
+    padding: 16px 20px;
+  }
+  .cropDialog h2 {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 660px) {
+  .cropDialog {
+    padding: 15px;
+  }
+  .cropLayout {
+    gap: 8px;
+  }
+  .cropLayout .row span {
+    font-size: 10px;
+  }
+  .cropLayout .row {
+    font-size: 12px;
+    align-items: start;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .cropDetails {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  .cropDetails .row {
+    font-size: 13px;
+  }
+  .draftInfo {
+    font-size: 11px;
+    padding: 5px;
+  }
+}

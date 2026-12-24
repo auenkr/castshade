@@ -1,0 +1,169 @@
+import SubjectWorker from "./subject.worker?worker&inline";
+import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
+
+export type Artwork = HTMLCanvasElement | HTMLImageElement;
+export type Mode = "tones" | "subject";
+export type Settings = { mode: Mode; threshold: number; inverse: boolean };
+export type Prepared = {
+  original: Artwork;
+  subject?: HTMLCanvasElement;
+  suggested: Settings;
+  tones: Settings;
+  transparent: boolean;
+};
+const size = 320;
+let detector: Worker | undefined;
+let id = 0;
+type Mask = Uint8ClampedArray | undefined;
+const waiting = new Map<number, (mask: Mask) => void>();
+function disable() {
+  detector?.terminate();
+  detector = undefined;
+  for (const done of waiting.values()) done(undefined);
+  waiting.clear();
+}
+// Load first-party static assets once. Only local pixel arrays enter the worker.
+export function warmup() {
+  if (detector) return;
+  try {
+    detector = new SubjectWorker();
+    detector.onmessage = ({ data }) => {
+      if (data.unavailable) {
+        disable();
+        return;
+      }
+      waiting.get(data.id)?.(data.mask);
+      waiting.delete(data.id);
+    };
+    detector.onerror = disable;
+    detector.postMessage({
+      model: new URL("./models/u2netp.onnx", document.baseURI).href,
+      wasm: new URL(wasmUrl, document.baseURI).href,
+    });
+  } catch {
+    disable();
+  }
+}
+function detect(pixels: Uint8ClampedArray) {
+  return new Promise<Mask>((done) => {
+    if (!detector) return done(undefined);
+    const job = ++id;
+    const timer = setTimeout(() => {
+      waiting.delete(job);
+      done(undefined);
+    }, 15000);
+    waiting.set(job, (result) => {
+      clearTimeout(timer);
+      done(result);
+    });
+    detector.postMessage({ id: job, pixels }, [pixels.buffer as ArrayBuffer]);
+  });
+}
+function surface(width: number, height: number) {
+  const c = document.createElement("canvas");
+  c.width = width;
+  c.height = height;
+  return c;
+}
+// Otsu separation chooses a brightness cutoff without assuming a white page.
+export function suggest(pixels: Uint8ClampedArray) {
+  const hist = new Uint32Array(256);
+  let total = 0,
+    sum = 0,
+    clear = 0,
+    edge = 0,
+    edges = 0;
+  const width = Math.sqrt(pixels.length / 4);
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 128) {
+      clear++;
+      continue;
+    }
+    const l = Math.round(
+      0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2],
+    );
+    hist[l]++;
+    sum += l;
+    total++;
+    const x = (i / 4) % width,
+      y = Math.floor(i / 4 / width);
+    if (x < 4 || y < 4 || x >= width - 4 || y >= width - 4) {
+      edge += l;
+      edges++;
+    }
+  }
+  let count = 0,
+    left = 0,
+    best = 0,
+    cut = 128;
+  for (let j = 0; j < 255; j++) {
+    count += hist[j];
+    left += hist[j] * j;
+    if (!count || total === count) continue;
+    const lo = left / count,
+      hi = (sum - left) / (total - count);
+    const variance = count * (total - count) * (lo - hi) ** 2;
+    if (variance > best) {
+      best = variance;
+      cut = (lo + hi) / 2;
+    }
+  }
+  const transparent = clear > width * width * 0.015 && total > 0;
+  const tones: Settings = {
+    mode: "tones",
+    threshold: Math.min(99, Math.max(1, Math.round(cut / 2.55))),
+    inverse: transparent ? sum / total > cut : edges > 0 && edge / edges < cut,
+  };
+  const photo = hist.filter((n) => n > 8).length > 45;
+  return { transparent, tones, photo };
+}
+export async function prepare(im: HTMLImageElement): Promise<Prepared> {
+  const scale = Math.min(1, 2048 / Math.max(im.naturalWidth, im.naturalHeight));
+  const original = surface(
+    Math.max(1, Math.round(im.naturalWidth * scale)),
+    Math.max(1, Math.round(im.naturalHeight * scale)),
+  );
+  original
+    .getContext("2d")!
+    .drawImage(im, 0, 0, original.width, original.height);
+  const small = surface(size, size);
+  const ctx = small.getContext("2d")!;
+  ctx.drawImage(original, 0, 0, size, size);
+  const pixels = ctx.getImageData(0, 0, size, size).data;
+  const { tones, transparent, photo } = suggest(pixels);
+  let subject: HTMLCanvasElement | undefined;
+  if (transparent) {
+    subject = surface(original.width, original.height);
+    const mask = subject.getContext("2d")!;
+    mask.drawImage(original, 0, 0);
+    // Keep the source alpha through resampling. Turning antialiased edge
+    // pixels opaque would create a false outline on inversion.
+    mask.globalCompositeOperation = "source-in";
+    mask.fillStyle = "black";
+    mask.fillRect(0, 0, original.width, original.height);
+  } else if (photo) {
+    const scores = await detect(pixels);
+    if (scores) {
+      const data = ctx.createImageData(size, size);
+      for (let i = 0; i < scores.length; i++) {
+        data.data[4 * i] =
+          data.data[4 * i + 1] =
+          data.data[4 * i + 2] =
+            scores[i];
+        data.data[4 * i + 3] = 255;
+      }
+      ctx.putImageData(data, 0, 0);
+      subject = surface(original.width, original.height);
+      subject
+        .getContext("2d")!
+        .drawImage(small, 0, 0, subject.width, subject.height);
+    }
+  }
+  const suggested: Settings = subject
+    ? { mode: "subject", threshold: 50, inverse: false }
+    : tones;
+  return { original, subject, suggested, tones, transparent };
+}
+export function sourceFor(p: Prepared, settings: Settings) {
+  return settings.mode === "subject" && p.subject ? p.subject : p.original;
+}

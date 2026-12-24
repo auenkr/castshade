@@ -2,22 +2,29 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Move, RotateCcw, X, ArrowRight } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Slider } from "./components/ui/slider";
-import { N } from "./geometry";
+import {
+  prepare,
+  sourceFor,
+  type Settings,
+  type Artwork,
+  type Prepared,
+} from "./analysis";
+import Draft from "./draft.worker?worker&inline";
+import { gradient } from "./projection";
+import { Switch } from "./components/ui/switch";
+import { N, outer } from "./geometry";
 import { excludedWidth } from "./simulator";
 
 export type Source = { url: string; name: string };
 export type Crop = { x: number; y: number; size: number };
 export const initialCrop = { x: 0, y: 0, size: 80 };
-export function drawCrop(
-  canvas: HTMLCanvasElement,
-  im: HTMLImageElement,
-  crop: Crop,
-) {
+export function drawCrop(canvas: HTMLCanvasElement, im: Artwork, crop: Crop) {
   const ctx = canvas.getContext("2d")!;
-  const scale =
-    (N * crop.size) / 100 / Math.max(im.naturalWidth, im.naturalHeight);
-  const w = im.naturalWidth * scale,
-    h = im.naturalHeight * scale;
+  const width = im instanceof HTMLImageElement ? im.naturalWidth : im.width;
+  const height = im instanceof HTMLImageElement ? im.naturalHeight : im.height;
+  const scale = (N * crop.size) / 100 / Math.max(width, height);
+  const w = width * scale,
+    h = height * scale;
   ctx.clearRect(0, 0, N, N);
   ctx.drawImage(
     im,
@@ -34,7 +41,10 @@ type Props = {
   diameter: number;
   height: number;
   onCancel: () => void;
-  onApply: (crop: Crop, im: HTMLImageElement) => void;
+  led: string;
+  previous?: Prepared;
+  current?: Settings;
+  onApply: (crop: Crop, prepared: Prepared, settings: Settings) => void;
 };
 export function CropDialog({
   file,
@@ -43,31 +53,112 @@ export function CropDialog({
   height,
   onCancel,
   onApply,
+  led,
+  previous,
+  current,
 }: Props) {
-  const [crop, set] = useState(initial),
-    [image, load] = useState<HTMLImageElement>(),
-    [error, fail] = useState(false);
+  const [crop, set] = useState(initial);
+  const [art, setArt] = useState(previous);
+  const [settings, adjust] = useState<Settings>(
+    current ?? { mode: "tones", threshold: 50, inverse: false },
+  );
+  const [problem, fail] = useState("");
+  const [busy, working] = useState(true);
+  const [bridges, report] = useState<number>();
   const dialog = useRef<HTMLDialogElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null);
+    canvas = useRef<HTMLCanvasElement>(null),
+    preview = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number; id: number } | null>(null);
   const hidden = excludedWidth(height) / 10;
   const area = Math.PI * (diameter / 2) ** 2 - hidden ** 2;
+  const tryAlternative = useRef(!current);
+  const size = 480;
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
+    let live = true;
     const im = new Image();
-    im.onload = () =>
-      im.naturalWidth && im.naturalHeight ? load(im) : fail(true);
-    im.onerror = () => fail(true);
-    im.src = file.url;
+    function invalid() {
+      if (live) {
+        fail("Cannot read this image. Try a PNG or JPEG.");
+        working(false);
+      }
+    }
+    if (!previous) {
+      im.onload = async () => {
+        if (!im.naturalWidth || !im.naturalHeight) return invalid();
+        try {
+          drawCrop(canvas.current!, im, initial);
+          const result = await prepare(im);
+          if (live) {
+            setArt(result);
+            adjust(current ?? result.suggested);
+          }
+        } catch {
+          invalid();
+        }
+      };
+      im.onerror = invalid;
+      im.src = file.url;
+    }
     return () => {
+      live = false;
       im.onload = im.onerror = null;
       el.close();
     };
   }, [file]);
   useEffect(() => {
-    if (image) drawCrop(canvas.current!, image, crop);
-  }, [image, crop]);
+    if (!art) return;
+    drawCrop(canvas.current!, art.original, crop);
+    working(true);
+    fail("");
+    let worker: Worker | undefined;
+    const timer = setTimeout(() => {
+      const c = document.createElement("canvas");
+      c.width = c.height = N;
+      const pixels = drawCrop(c, sourceFor(art, settings), crop).getImageData(
+        0,
+        0,
+        N,
+        N,
+      ).data;
+      worker = new Draft();
+      worker.onerror = () => {
+        working(false);
+        fail("Could not create a preview. Try another image.");
+      };
+      worker.onmessage = ({ data }) => {
+        worker?.terminate();
+        if (
+          tryAlternative.current &&
+          data.error &&
+          settings.mode === "subject"
+        ) {
+          tryAlternative.current = false;
+          adjust(art.tones);
+          return;
+        }
+        tryAlternative.current = false;
+        working(false);
+        if (data.error) {
+          fail(data.error);
+          return;
+        }
+        preview
+          .current!.getContext("2d")!
+          .putImageData(new ImageData(data.preview, size, size), 0, 0);
+        report(data.bridges);
+      };
+      worker.postMessage(
+        { pixels, height, diameter: diameter * 10, settings, size },
+        [pixels.buffer],
+      );
+    }, 90);
+    return () => {
+      clearTimeout(timer);
+      worker?.terminate();
+    };
+  }, [art, crop, settings, height, diameter]);
   const clamp = (x: number) => Math.max(-0.5, Math.min(0.5, x));
   function move(x: number, y: number) {
     set((c) => ({ ...c, x: clamp(x), y: clamp(y) }));
@@ -83,67 +174,96 @@ export function CropDialog({
       aria-labelledby="crop-title"
     >
       <h2 id="crop-title">
-        Choose the projection area
+        Preview your shadow
         <button aria-label="Cancel crop" onClick={onCancel}>
           <X />
         </button>
       </h2>
       <div className="cropLayout">
-        <div
-          className="cropStage"
-          tabIndex={0}
-          aria-label="Position image using arrow keys or drag"
-          style={
-            { "--hidden": (hidden / diameter) * 100 + "%" } as CSSProperties
-          }
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            const w = e.currentTarget.clientWidth;
-            drag.current = {
-              x: e.clientX / w - crop.x,
-              y: e.clientY / w - crop.y,
-              id: e.pointerId,
-            };
-          }}
-          onPointerMove={(e) => {
-            const d = drag.current;
-            if (!d || d.id !== e.pointerId) return;
-            const w = e.currentTarget.clientWidth;
-            move(e.clientX / w - d.x, e.clientY / w - d.y);
-          }}
-          onLostPointerCapture={() => (drag.current = null)}
-          onKeyDown={(e) => {
-            const dirs: Record<string, number[]> = {
-              ArrowUp: [0, -1],
-              ArrowDown: [0, 1],
-              ArrowLeft: [-1, 0],
-              ArrowRight: [1, 0],
-            };
-            const v = dirs[e.key];
-            if (v) {
-              e.preventDefault();
-              move(crop.x + v[0] * 0.01, crop.y + v[1] * 0.01);
+        <div className="cropColumn">
+          <div className="row mb-2">
+            <b>Source image</b>
+            <span className="flex items-center gap-1">
+              <Move /> Drag to position
+            </span>
+          </div>
+          <div
+            className="cropStage"
+            tabIndex={0}
+            aria-label="Position image using arrow keys or drag"
+            style={
+              { "--hidden": (hidden / diameter) * 100 + "%" } as CSSProperties
             }
-          }}
-        >
-          <canvas width={N} height={N} ref={canvas} />
-          <div className="cropCircle" />
-          <div className="cropCenter" />
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const w = e.currentTarget.clientWidth;
+              drag.current = {
+                x: e.clientX / w - crop.x,
+                y: e.clientY / w - crop.y,
+                id: e.pointerId,
+              };
+            }}
+            onPointerMove={(e) => {
+              const d = drag.current;
+              if (!d || d.id !== e.pointerId) return;
+              const w = e.currentTarget.clientWidth;
+              move(e.clientX / w - d.x, e.clientY / w - d.y);
+            }}
+            onLostPointerCapture={() => (drag.current = null)}
+            onKeyDown={(e) => {
+              const dirs: Record<string, number[]> = {
+                ArrowUp: [0, -1],
+                ArrowDown: [0, 1],
+                ArrowLeft: [-1, 0],
+                ArrowRight: [1, 0],
+              };
+              const v = dirs[e.key];
+              if (v) {
+                e.preventDefault();
+                move(crop.x + v[0] * 0.01, crop.y + v[1] * 0.01);
+              }
+            }}
+          >
+            <canvas width={N} height={N} ref={canvas} />
+            <div className="cropCircle" />
+            <div className="cropCenter" />
+          </div>
         </div>
-        <div className="cropDetails">
-          <div className="row">
-            <b>Projection diameter</b>
-            <output>{diameter} cm</output>
+        <div className="cropColumn">
+          <div className="row mb-2">
+            <b>Estimated shadow</b>
+            <span>Ø {diameter} cm</span>
           </div>
-          <p>
-            About {Math.round(area).toLocaleString("en-US")} cm² of wall can
-            show the image. The box and its rim hide the center{" "}
-            {hidden.toFixed(1)} × {hidden.toFixed(1)} cm.
-          </p>
-          <div className="flex items-center gap-2 text-primary">
-            <Move />
-            Drag to position
+          <div className="estimate">
+            <div
+              className="draftDisc"
+              style={{
+                background: gradient(led),
+                visibility:
+                  bridges === undefined || problem ? "hidden" : "visible",
+              }}
+            >
+              <canvas width={size} height={size} ref={preview} />
+              <div
+                className="cover"
+                style={{ width: ((2 * outer) / (diameter * 10)) * 100 + "%" }}
+              />
+            </div>
+            {busy && (
+              <div role="status" className="draftInfo">
+                {art ? "Updating…" : "Analyzing image…"}
+              </div>
+            )}
+            {problem && (
+              <div role="alert" className="draftInfo">
+                {problem}
+              </div>
+            )}
           </div>
+        </div>
+      </div>
+      <div className="cropDetails">
+        <div className="cropAdjust">
           <div className="row">
             Image scale<output>{crop.size}%</output>
           </div>
@@ -154,23 +274,76 @@ export function CropDialog({
             value={[crop.size]}
             onValueChange={([size]) => set({ ...crop, size })}
           />
+        </div>
+        <div className="cropAdjust">
+          <div className="row">
+            Threshold<output>{settings.threshold}%</output>
+          </div>
+          <Slider
+            aria-label="Preview threshold"
+            min={1}
+            max={99}
+            value={[settings.threshold]}
+            onValueChange={([threshold]) => adjust({ ...settings, threshold })}
+          />
+        </div>
+        <div className="row">
+          <div className="modes">
+            {art?.subject && (
+              <button
+                aria-pressed={settings.mode === "subject"}
+                onClick={() => adjust(art.suggested)}
+              >
+                {art.transparent ? "Silhouette" : "Subject"}
+              </button>
+            )}
+            <button
+              aria-pressed={settings.mode === "tones"}
+              disabled={!art}
+              onClick={() => art && adjust(art.tones)}
+            >
+              Contrast
+            </button>
+          </div>
           <button
-            className="flex gap-2 items-center text-sm"
-            onClick={() => set(initialCrop)}
+            className="flex items-center gap-1"
+            onClick={() => {
+              set(initialCrop);
+              if (art) adjust(art.suggested);
+            }}
           >
             <RotateCcw />
             Reset crop
           </button>
-          {error && (
-            <div role="alert">
-              Cannot decode this image. Choose another file.
-            </div>
-          )}
+        </div>
+        <div className="row">
+          Invert shadow
+          <Switch
+            aria-label="Invert preview"
+            checked={settings.inverse}
+            onCheckedChange={(inverse) => adjust({ ...settings, inverse })}
+          />
         </div>
       </div>
+      <p className="cropNote">
+        About {Math.round(area).toLocaleString("en-US")} cm² is usable. The
+        striped center ({hidden.toFixed(1)} × {hidden.toFixed(1)} cm) is
+        blocked.
+        {!busy &&
+          !problem &&
+          bridges !== undefined &&
+          " Includes " +
+            bridges +
+            " support bridge" +
+            (bridges === 1 ? "" : "s") +
+            "."}
+      </p>
       <div className="flex justify-end items-center gap-5 mt-5">
         <button onClick={onCancel}>Cancel</button>
-        <Button disabled={!image} onClick={() => image && onApply(crop, image)}>
+        <Button
+          disabled={busy || !!problem || !art}
+          onClick={() => art && onApply(crop, art, settings)}
+        >
           Generate shadow <ArrowRight />
         </Button>
       </div>

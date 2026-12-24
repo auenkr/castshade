@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
+  ClipboardPaste,
   Crop as CropIcon,
   Download,
   Image as ImageIcon,
@@ -23,6 +24,13 @@ import {
 import { Button } from "./components/ui/button";
 import { Slider } from "./components/ui/slider";
 import { Switch } from "./components/ui/switch";
+import {
+  warmup,
+  sourceFor,
+  type Prepared,
+  type Artwork,
+  type Mode,
+} from "./analysis";
 import { HD } from "./simulator";
 import { colors, gradient, exportPNG } from "./projection";
 import { N, outer } from "./geometry";
@@ -80,7 +88,10 @@ function App() {
     ),
     [stage, setStage] = useState("Preparing image…"),
     [overlap, setOverlap] = useState(0),
-    [image, load] = useState<HTMLImageElement>(),
+    [image, load] = useState<Artwork>(),
+    [prepared, remember] = useState<Prepared>(),
+    [mode, setMode] = useState<Mode>("tones"),
+    [pasteHint, hint] = useState(""),
     [threshold, T] = useState(50),
     [inverse, I] = useState(false),
     [heightMM, D] = useState(throne ? 90 : 72),
@@ -110,18 +121,47 @@ function App() {
     setCutaway(false);
   }
   function upload(f?: File) {
-    if (!f) return;
-    if (
-      !["image/png", "image/jpeg", "image/webp", "image/svg+xml"].includes(
-        f.type,
-      ) ||
-      f.size > 16000000
-    ) {
-      alert("Choose a PNG, JPG, WebP or SVG under 16 MB.");
+    if (!f || dialog.current?.open) return;
+    if (!f.type.startsWith("image/") || !f.size || f.size > 32 * 1024 * 1024) {
+      hint("Choose a browser-readable image up to 32 MB.");
       return;
     }
-    if (pending || dialog.current?.open) return;
-    select({ name: f.name, url: URL.createObjectURL(f) });
+    if (pending && pending !== file) URL.revokeObjectURL(pending.url);
+    hint("");
+    select({ name: f.name || "Pasted image", url: URL.createObjectURL(f) });
+  }
+  useEffect(() => {
+    warmup();
+  }, []);
+  useEffect(() => {
+    function paste(e: ClipboardEvent) {
+      const f = Array.from(e.clipboardData?.files ?? []).find((f) =>
+        f.type.startsWith("image/"),
+      );
+      if (!f || dialog.current?.open) return;
+      e.preventDefault();
+      upload(f);
+    }
+    window.addEventListener("paste", paste);
+    return () => window.removeEventListener("paste", paste);
+  }, [pending, file]);
+  async function readClipboard() {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (!type) continue;
+        const blob = await item.getType(type);
+        upload(
+          new File([blob], "Pasted image." + type.split("/")[1].split("+")[0], {
+            type,
+          }),
+        );
+        return;
+      }
+      hint("Copy an image first, then paste it here.");
+    } catch {
+      hint("Use Ctrl + V or ⌘ + V to paste an image, or choose an image file.");
+    }
   }
   function cancelCrop() {
     if (pending && pending !== file) URL.revokeObjectURL(pending.url);
@@ -273,15 +313,31 @@ function App() {
                 </span>
               </span>
             </button>
-            <button className="sourceEdit" onClick={() => select(file)}>
-              <CropIcon />
-              Edit crop
-            </button>
+            <div className="sourceActions">
+              <button className="sourceEdit" onClick={readClipboard}>
+                <ClipboardPaste />
+                Paste{" "}
+                <kbd>
+                  {/Mac|iPhone|iPad/.test(navigator.platform)
+                    ? "⌘ V"
+                    : "Ctrl V"}
+                </kbd>
+              </button>
+              <button className="sourceEdit" onClick={() => select(file)}>
+                <CropIcon />
+                Edit crop
+              </button>
+            </div>
+            {pasteHint && (
+              <p role="status" className="text-xs text-primary">
+                {pasteHint}
+              </p>
+            )}
             <input
               ref={input}
               type="file"
               hidden
-              accept="image/png,image/jpeg,image/svg+xml,image/webp"
+              accept="image/*"
               onChange={(e) => {
                 upload(e.target.files?.[0]);
                 e.target.value = "";
@@ -507,18 +563,22 @@ function App() {
       </main>
       {pending && (
         <CropDialog
+          key={pending.url}
           file={pending}
+          led={led}
+          previous={pending === file ? prepared : undefined}
+          current={pending === file ? { mode, threshold, inverse } : undefined}
           initial={pending === file ? crop : initialCrop}
           diameter={diameter}
           height={heightMM}
           onCancel={cancelCrop}
-          onApply={(selected, im) => {
-            if (pending !== file) {
-              I(false);
-              T(50);
-            }
+          onApply={(selected, art, settings) => {
+            T(settings.threshold);
+            I(settings.inverse);
+            setMode(settings.mode);
+            remember(art);
             change(pending);
-            load(im);
+            load(sourceFor(art, settings));
             setCrop(selected);
             select(undefined);
             M(false);

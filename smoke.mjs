@@ -14,7 +14,10 @@ const dir = await mkdtemp(join(tmpdir(), "shadowform-"));
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
-  const p = await b.newPage({ viewport: { width: 1320, height: 850 } });
+  const p = await b.newPage({
+    viewport: { width: 1320, height: 850 },
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(30000);
@@ -58,6 +61,47 @@ try {
   assert.equal(photo.readUInt32BE(16), 4096);
   assert.equal(photo.readUInt32BE(20), 4096);
 
+  // Paste a multi-tone image straight into the page without a file picker.
+  await p.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 360;
+    const ctx = c.getContext("2d");
+    const shade = ctx.createLinearGradient(0, 0, 360, 360);
+    shade.addColorStop(0, "#d0e2ec");
+    shade.addColorStop(1, "#809698");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, 360, 360);
+    ctx.fillStyle = "#321208";
+    ctx.beginPath();
+    ctx.arc(180, 180, 102, 0, 2 * Math.PI);
+    ctx.fill();
+    const blob = await new Promise((resolve) => c.toBlob(resolve));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+  });
+  await p.keyboard.press("Control+v");
+  await p.getByRole("button", { name: "Subject", exact: true }).waitFor();
+  await p
+    .locator(".cropDialog .cropNote")
+    .filter({ hasText: "support bridge" })
+    .waitFor();
+  assert.ok(await generate.isEnabled());
+  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  await p.screenshot({ path: join(dir, "paste.png") });
+  await p.getByRole("button", { name: "Contrast", exact: true }).click();
+  assert.equal(
+    await p
+      .getByRole("button", { name: "Contrast", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await p.keyboard.press("Escape");
+  await p.getByRole("button", { name: /^Paste/ }).click();
+  await p
+    .locator(".cropDialog .cropNote")
+    .filter({ hasText: "support bridge" })
+    .waitFor();
+  await p.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
   await p.getByText("3D model").click();
   await p.getByText("See inside").click();
   await p.locator(".model canvas").waitFor();
@@ -86,6 +130,11 @@ try {
   await p.setViewportSize({ width: 390, height: 844 });
   await upload.setInputFiles(fixture);
   await generate.waitFor();
+  await p.getByRole("button", { name: "Silhouette" }).waitFor();
+  await p
+    .locator(".cropDialog .cropNote")
+    .filter({ hasText: "support bridge" })
+    .waitFor();
   await p.screenshot({ path: join(dir, "crop.png") });
   const stage = p.locator(".cropStage");
   const rect = await stage.boundingBox();
@@ -157,6 +206,15 @@ try {
     .first()
     .waitFor();
   assert.equal(await p.getByText("Export STL").isEnabled(), false);
+  await upload.setInputFiles({
+    ...fixture,
+    name: "blank.svg",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="white"/></svg>',
+    ),
+  });
+  await p.locator(".cropDialog [role=alert]").waitFor();
+  assert.equal(await generate.isEnabled(), false);
   assert.deepEqual(errors, []);
   console.log("Offline production workflow passed. Artifacts in", dir);
 } finally {

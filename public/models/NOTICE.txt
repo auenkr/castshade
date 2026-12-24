@@ -1,0 +1,5 @@
+U²-Net / U2NETP by Xuebin Qin et al.
+Source and license: https://github.com/xuebinqin/U-2-Net (Apache-2.0)
+Unmodified ONNX conversion distributed by rembg:
+https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+MD5 8e83ca70e441ab06c318d82300c84806
