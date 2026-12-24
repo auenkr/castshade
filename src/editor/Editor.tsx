@@ -1,3 +1,4 @@
+import { SettingLabel, thresholdHelp, type Setting } from "./SettingLabel";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import {
@@ -54,6 +55,7 @@ import type { Response as GenerationResponse } from "./generate.worker";
 import { unpack, parts, render, download, guide } from "./model";
 
 function Range({
+  help,
   description,
   label,
   value,
@@ -63,7 +65,8 @@ function Range({
   unit,
 }: {
   description?: string;
-  label: string;
+  label: Setting;
+  help?: string;
   value: number;
   set: (v: number) => void;
   min: number;
@@ -73,7 +76,7 @@ function Range({
   return (
     <div className="space-y-3">
       <div className="row">
-        {label}
+        <SettingLabel label={label} help={help} />
         <output>
           {value}
           {unit}
@@ -448,6 +451,7 @@ export function Editor({ throne }: { throne: boolean }) {
             </h2>
             <Range
               label="Threshold"
+              help={thresholdHelp(mode, inverse, prepared?.transparent)}
               value={threshold}
               set={(threshold) => propose({ threshold })}
               unit="%"
@@ -463,7 +467,7 @@ export function Editor({ throne }: { throne: boolean }) {
               max={300}
             />
             <div className="row">
-              Invert shadow
+              <SettingLabel label="Invert shadow" />
               <Switch
                 aria-label="Invert shadow"
                 checked={inverse}

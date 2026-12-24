@@ -17,6 +17,7 @@ const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
   const p = await b.newPage({
+    hasTouch: true,
     viewport: { width: 1320, height: 850 },
     permissions: ["clipboard-read", "clipboard-write"],
   });
@@ -52,6 +53,27 @@ try {
   assert.match(initial, /9[0-9]% shadow overlap/);
   await p.screenshot({ path: join(dir, "sample.png") });
   await p.context().setOffline(true);
+  const tooltip = p.getByRole("tooltip");
+  const helpFor = (name) =>
+    p.getByRole("button", { name: "Help for " + name, exact: true });
+  for (const [label, copy] of [
+    ["Threshold", /cutoff/],
+    ["Image scale", /Zooms/],
+    ["Invert shadow", /Transparent/],
+    ["LED distance from wall", /deeper box/],
+    ["Projection diameter", /wider circle/],
+  ]) {
+    await helpFor(label).hover();
+    await tooltip.waitFor();
+    assert.match(await tooltip.textContent(), copy);
+    await p.keyboard.press("Escape");
+    await tooltip.waitFor({ state: "hidden" });
+  }
+  await p.mouse.move(700, 400);
+  await helpFor("Image scale").focus();
+  await tooltip.waitFor();
+  await p.keyboard.press("Escape");
+  await tooltip.waitFor({ state: "hidden" });
   const original = await save("sample");
   // Reproduce the screenshot and the 32 cm setting using actual slider events.
   const scale = p.locator('aside [aria-label="Image scale"]');
@@ -183,6 +205,21 @@ try {
     .locator(".cropDialog .cropNote")
     .filter({ hasText: "support bridge" })
     .waitFor();
+  const thresholdHelp = p
+    .locator("dialog")
+    .getByRole("button", { name: "Help for Threshold" });
+  await thresholdHelp.tap();
+  await p.locator("dialog .settingTooltip").waitFor();
+  assert.match(await tooltip.textContent(), /transparency alone/);
+  const bubble = await p.locator(".settingTooltip").boundingBox();
+  assert.ok(
+    bubble.x >= 0 &&
+      bubble.x + bubble.width <= 390 &&
+      bubble.y >= 0 &&
+      bubble.y + bubble.height <= 844,
+  );
+  await thresholdHelp.tap();
+  await tooltip.waitFor({ state: "hidden" });
   await p.screenshot({ path: join(dir, "crop.png") });
   const stage = p.locator(".cropStage");
   const rect = await stage.boundingBox();

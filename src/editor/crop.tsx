@@ -1,3 +1,4 @@
+import { SettingLabel, thresholdHelp } from "./SettingLabel";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Move, RotateCcw, X, ArrowRight } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -273,7 +274,8 @@ export function CropDialog({
       <div className="cropDetails">
         <div className="cropAdjust">
           <div className="row">
-            Image scale<output>{crop.size}%</output>
+            <SettingLabel label="Image scale" />
+            <output>{crop.size}%</output>
           </div>
           <Slider
             aria-label="Crop scale"
@@ -285,7 +287,15 @@ export function CropDialog({
         </div>
         <div className="cropAdjust">
           <div className="row">
-            Threshold<output>{settings.threshold}%</output>
+            <SettingLabel
+              label="Threshold"
+              help={thresholdHelp(
+                settings.mode,
+                settings.inverse,
+                art?.transparent,
+              )}
+            />
+            <output>{settings.threshold}%</output>
           </div>
           <Slider
             aria-label="Preview threshold"
@@ -325,7 +335,7 @@ export function CropDialog({
           </button>
         </div>
         <div className="row">
-          Invert shadow
+          <SettingLabel label="Invert shadow" />
           <Switch
             aria-label="Invert preview"
             checked={settings.inverse}

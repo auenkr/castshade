@@ -756,3 +756,36 @@ dialog::backdrop {
     width: 46px;
   }
 }
+.settingLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  border-radius: 4px;
+}
+.settingLabel svg.lucide {
+  width: 14px;
+  height: 14px;
+  color: #a1a1aa;
+}
+.settingLabel:is(
+    :hover,
+    :focus-visible,
+    [data-state="instant-open"],
+    [data-state="delayed-open"]
+  )
+  svg {
+  color: var(--color-primary);
+}
+.settingTooltip {
+  z-index: 50;
+  max-width: min(285px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border: 1px solid #414149;
+  border-radius: 9px;
+  background: #252529;
+  color: #f4f4f5;
+  box-shadow: 0 6px 22px #0006;
+  font-size: 13px;
+  line-height: 1.5;
+}
