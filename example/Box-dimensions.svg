@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 426" width="1080" height="639">
+<defs>
+<marker id="a" orient="auto-start-reverse" markerWidth="7" markerHeight="7" refX="6" refY="3.5"><path fill="#176582" d="M0 0L7 3.5 0 7Z"/></marker>
+<pattern id="wall" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 7L7 0" stroke="#afbfca"/></pattern>
+<style>text{font:14px system-ui,sans-serif;fill:#213949}.title{font-size:17px;font-weight:650}.dim{fill:#176582;font-weight:700}.line{stroke:#176582;stroke-width:1.25;marker-start:url(#a);marker-end:url(#a)}.ext{fill:none;stroke:#7199a9;stroke-width:1}.fine{font-size:13px}.note{font-size:14px;fill:#435d6c}.body{fill:#d7e5ed;stroke:#335266;stroke-width:1.5}</style>
+</defs>
+<rect width="720" height="426" rx="16" fill="#f4f8fa"/>
+<text x="23" y="32" class="title">Wall plate</text><text x="331" y="32" class="title">Side cutaway</text><text x="696" y="32" class="note" text-anchor="end">All sizes in mm</text>
+<path d="M23 48H697" stroke="#c3d4df"/>
+<rect x="65" y="103" width="216" height="216" class="body"/>
+<path class="ext" d="M65 98V65M281 98V65M60 103H24M60 319H24"/>
+<path class="line" d="M65 76H281M35 103V319"/>
+<text class="dim" x="173" y="70" text-anchor="middle">60</text>
+<text class="dim" text-anchor="middle" transform="translate(28 211) rotate(-90)">60</text>
+<path d="M81 211H265M173 115V307" stroke="#91adbd" stroke-dasharray="4 5"/>
+<g fill="white" stroke="#345a6d" stroke-width="1.6"><circle cx="115.4" cy="211" r="7.92"/><circle cx="230.6" cy="211" r="7.92"/><circle cx="173" cy="211" r="9" fill="#ffdf95"/></g>
+<path class="ext" d="M115.4 199V148M230.6 199V148"/>
+<path class="line" d="M115.4 155H230.6"/>
+<text x="173" y="144" text-anchor="middle" class="dim">32</text>
+<path class="ext" d="M173 220V256"/>
+<text x="173" y="274" text-anchor="middle">Ø5 wire hole</text>
+<text x="173" y="348" text-anchor="middle">2 × Ø4.4 mounting holes</text>
+<text x="173" y="368" text-anchor="middle" class="note">32 apart, center to center</text>
+<rect x="341" y="94" width="20" height="234" fill="url(#wall)"/>
+<path stroke="#78919e" d="M361 94V328"/>
+<text transform="translate(335 211) rotate(-90)" text-anchor="middle" class="note">Wall</text>
+<rect x="361" y="103" width="300.24" height="216" fill="#fff9e9"/>
+<g class="body"><path d="M361 103h8.64v99H361ZM361 220h8.64v99H361Z"/><rect x="652.6" y="103" width="8.64" height="216"/><path d="M369.64 103H652.6v4.32H369.64ZM369.64 319H652.6v-4.32H369.64Z"/>
+<path d="M369.64 196.6H573.4V202H369.64ZM369.64 220H573.4V225.4H369.64Z"/></g>
+<path d="M361 208H615M361 214H615" stroke="#936430" fill="none" stroke-width="1.8"/>
+<path d="M620.2 211L497 108M620.2 211L497 314M620.2 211L588 108M620.2 211L588 314" stroke="#efa827" stroke-width="1.2" stroke-dasharray="5 4"/>
+<circle cx="620.2" cy="211" r="19" fill="#ffdf7799"/><circle cx="620.2" cy="211" r="8" fill="#ffc248" stroke="#a5570c" stroke-width="1.7"/>
+<text x="619" y="178" text-anchor="middle" style="font-weight:bold;fill:#844a08">LED</text>
+<path class="ext" d="M361 92V65M661.24 98V65"/>
+<path class="line" d="M361 76H661.24"/>
+<text class="dim" text-anchor="middle" x="511" y="70">83.4 overall</text>
+<path class="ext" d="M369.64 193V157M573.4 193V157"/>
+<path class="line" d="M369.64 165H573.4"/>
+<text class="dim" x="471" y="154" text-anchor="middle">56.6 tube</text>
+<path class="ext" d="M573.4 230V258M620.2 222V363M361 332V363"/>
+<path class="line" d="M573.4 251H620.2M361 353H620.2"/>
+<text class="dim" x="596.8" y="244" text-anchor="middle">13</text>
+<text class="dim" x="490.6" y="345" text-anchor="middle">72 to LED center</text>
+<text x="469" y="255" text-anchor="middle">Ø8 post · Ø5 bore</text>
+<path d="M23 385H697" stroke="#c3d4df"/>
+<text x="360" y="410" text-anchor="middle" class="note">Wall plate 2.4  +  patterned sides 78.6  +  front cover 2.4  =  83.4 mm</text>
+</svg>
