@@ -391,7 +391,7 @@ export function Editor({ throne }: { throne: boolean }) {
               />
             ))}
           </svg>
-          <strong>Shadowform</strong>
+          <strong>Castshade</strong>
         </div>
         <div className="flex items-center gap-5">
           <button

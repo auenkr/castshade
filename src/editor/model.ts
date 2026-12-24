@@ -226,7 +226,7 @@ export function download(
       type: "application/zip",
     }),
   );
-  link.download = "Shadowform.zip";
+  link.download = "Castshade.zip";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }

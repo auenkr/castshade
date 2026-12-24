@@ -1,4 +1,4 @@
-# Shadowform
+# Castshade
 
 A browser editor for a lamp that projects a silhouette onto its own mounting wall. Paste a copied image anywhere with Ctrl+V or ⌘V, use **Paste**, drop a file or browse for an image. The browser must be able to decode the file (up to 32 MB). Animated images are captured as a single frame. The Paste button uses the Clipboard API where supported and may prompt for browser permission. Keyboard paste does not require a clipboard read permission grant. Drag or use arrow keys to position it in the square crop, then choose **Generate shadow**. Only the area inside the circle and outside the striped center is projectable. The dialog shows this area in cm². Canceling preserves the current design. Transparent regions pass light. Image processing and STL generation run locally in TypeScript.
 
@@ -32,7 +32,7 @@ The Kingbright LED stays centered horizontally and vertically on the front cover
 
 Use one white [Kingbright APT1608QWF/D](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608QWF-D.pdf) facing the wall, with the long axis horizontal. The design assumes a separate round PCB, 10 mm in diameter and 1 mm thick, with rear contacts within the bore. The 7.25 mm post, 1 mm board and 0.75 mm package place the lens 9 mm behind the inside face of the cover. Check your actual stack including solder and glue before final assembly. Use an external 20 mA constant-current driver and keep mains power outside the box. The LED is rated at a typical 250 mcd at 20 mA. A dark room is essential.
 
-Open the 3D model and choose **See inside** to inspect the post and LED. **Explode** separates the printable parts. Download [the example ZIP](example/Shadowform.zip) or export your design. Both include seven STLs in mm and assembly instructions. Supply the LED, carrier PCB, insulated leads, low-voltage driver, adhesive and mounting hardware separately.
+Open the 3D model and choose **See inside** to inspect the post and LED. **Explode** separates the printable parts. Download [the example ZIP](example/Castshade.zip) or export your design. Both include seven STLs in mm and assembly instructions. Supply the LED, carrier PCB, insulated leads, low-voltage driver, adhesive and mounting hardware separately.
 
 ## Projection geometry
 

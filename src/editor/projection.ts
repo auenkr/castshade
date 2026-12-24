@@ -68,7 +68,7 @@ export function exportPNG(
     if (!blob) return;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "Shadowform-4K.png";
+    a.download = "Castshade-4K.png";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });

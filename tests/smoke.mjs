@@ -12,7 +12,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unzipSync } from "fflate";
-const dir = await mkdtemp(join(tmpdir(), "shadowform-"));
+const dir = await mkdtemp(join(tmpdir(), "castshade-"));
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {

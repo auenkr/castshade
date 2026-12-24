@@ -6,7 +6,7 @@ export const Route = createRootRoute({
     <div className="p-8">
       <h1>Page not found</h1>
       <Link to="/" className="text-primary">
-        Open Shadowform
+        Open Castshade
       </Link>
     </div>
   ),

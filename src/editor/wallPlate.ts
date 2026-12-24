@@ -98,7 +98,7 @@ export function mountingTemplate() {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="90mm" height="100mm" viewBox="0 0 90 100">
   <rect width="90" height="100" fill="white"/>
   <g font-family="sans-serif" text-anchor="middle" fill="#252525">
-    <text x="45" y="7" font-size="4" font-weight="bold">Shadowform · Wall template</text>
+    <text x="45" y="7" font-size="4" font-weight="bold">Castshade · Wall template</text>
     <text x="45" y="13" font-size="3">Print at 100% and check the scale before use</text>
     <g transform="translate(45 49)">
       <rect x="${-outer}" y="${-outer}" width="${2 * outer}" height="${2 * outer}" fill="none" stroke="#777" stroke-width=".25" stroke-dasharray="2 1"/>
