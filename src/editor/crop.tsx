@@ -86,7 +86,7 @@ type Props = {
   file: Source;
   initial: Crop;
   diameter: number;
-  height: number;
+  initialHeight: number;
   onCancel: () => void;
   led: string;
   previous?: Prepared;
@@ -97,13 +97,14 @@ export function CropDialog({
   file,
   initial,
   diameter,
-  height,
+  initialHeight,
   onCancel,
   onApply,
   led,
   previous,
   current,
 }: Props) {
+  const [height, setHeight] = useState(initialHeight);
   const [crop, set] = useState(initial);
   const [art, setArt] = useState(previous);
   const [settings, adjust] = useState<Settings>(
@@ -170,7 +171,7 @@ export function CropDialog({
         height,
         diameter * 10,
       );
-  }, [art, early, crop, settings, height, diameter]);
+  }, [art, early, crop, settings, diameter]);
   useEffect(() => {
     if (!art) return;
     drawCrop(canvas.current!, art.original, crop);
@@ -210,12 +211,12 @@ export function CropDialog({
           return;
         }
         drawSimulation(preview.current!, data.preview);
+        setHeight(data.height);
         report(data.bridges);
       };
       worker.postMessage(
         {
           pixels,
-          height,
           diameter: diameter * 10,
           threshold: settings.threshold * 2.55,
           invert: settings.inverse,
@@ -228,7 +229,7 @@ export function CropDialog({
       clearTimeout(timer);
       worker?.terminate();
     };
-  }, [art, crop, settings, height, diameter]);
+  }, [art, crop, settings, diameter]);
   const clamp = (x: number) => Math.max(-0.5, Math.min(0.5, x));
   function move(x: number, y: number) {
     set((c) => ({ ...c, x: clamp(x), y: clamp(y) }));

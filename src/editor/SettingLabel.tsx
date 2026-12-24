@@ -4,8 +4,6 @@ import { useRef, useState } from "react";
 import type { Mode } from "./analysis";
 
 const explanations = {
-  "LED distance from wall":
-    "Move the LED farther from the wall for a deeper box and slightly sharper, brighter outer edges. Move it closer for a shallower box and softer edges. The light circle stays the same size.",
   "Projection diameter":
     "Sets the width of the light circle on the wall. A wider circle makes the box look smaller, but the outer details get dimmer and softer. The preview zooms to fit.",
   "Image scale":

@@ -16,11 +16,11 @@ The crop preview checks all seven printable meshes and simulates their projectio
 
 ## Light and projection settings
 
-**LED distance from wall** sets the perpendicular distance between the mounting wall and the emitting point. This changes the post, box depth and panel cuts. At 72 mm the box is 83.4 mm deep.
+**Automatic LED placement** compares distances from 60 to 90 mm in 6 mm steps in a local worker. It samples rays through each panel pattern, including support bridges, and ranks the results by shadow overlap with a small bonus for sharper outer edges. It uses the highest-ranked design that passes mesh and projection checks. The preview, post, panel cuts, box depth and exported assembly instructions use that distance. Use the LED position in the assembly instructions for your particular print.
 
 **Projection diameter** sets the intended width of the light circle on that same wall. The default 75 cm circle is 12.5 times the width of the 60 mm face. The editor supports 32–90 cm subject to projection checks. The preview automatically fits the circle to the screen. At 72 mm the central blocked square is about 6.4 cm across, so it occupies a larger fraction of a smaller projection. Changing these dimensions requires printing the updated parts.
 
-The editor limits the sliders when the entire light or dark region would be hidden. Each proposed setting must also pass mesh and simulated shadow checks. While checking, the previous verified shadow stays visible. If the change fails, the controls and exports return to the last verified design.
+The editor limits the sliders when the entire light or dark region would be hidden. Each proposed setting must also pass mesh and simulated shadow checks. While checking, the editor shows a quick estimate and then a simulated preview before the final 4K render. If the change fails, the controls and exports return to the last verified design.
 
 ## Physical layout
 

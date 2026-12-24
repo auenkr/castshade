@@ -90,7 +90,6 @@ try {
     ["Threshold", /cutoff/],
     ["Image scale", /Zooms/],
     ["Invert shadow", /Transparent/],
-    ["LED distance from wall", /deeper box/],
     ["Projection diameter", /wider circle/],
   ]) {
     await helpFor(label).hover();
@@ -110,9 +109,11 @@ try {
   const diameter = p.locator(
     'aside [aria-label="Projection diameter"] [role=slider]',
   );
-  const height = p.locator(
-    'aside [aria-label="LED distance from wall"] [role=slider]',
+  assert.equal(
+    await p.locator('aside [aria-label="LED distance from wall"]').count(),
+    0,
   );
+  assert.equal(await p.locator("aside [role=slider]").count(), 3);
   const bar = await scale.boundingBox();
   await p.mouse.click(
     bar.x + (bar.width * (288 - 20)) / 280,
@@ -145,12 +146,13 @@ try {
   );
   const small = await save("32cm");
   assert.match(new TextDecoder().decode(small["Assembly.txt"]), /32 cm/);
-  await height.press("End");
   await diameter.press("End");
   await verified.waitFor();
-  assert.equal(await height.getAttribute("aria-valuenow"), "90");
   assert.equal(await diameter.getAttribute("aria-valuenow"), "90");
-  assert.match(await p.locator(".settingHelp").first().innerText(), /101.4 mm/);
+  assert.match(
+    await p.locator(".settingHelp").first().innerText(),
+    /Box depth [0-9]+\.4 mm/,
+  );
   await p.getByTitle("Reset settings").click();
   await verified.waitFor();
   assert.equal(await diameter.getAttribute("aria-valuenow"), "75");
@@ -294,8 +296,22 @@ try {
         new STLLoader().parse(new Uint8Array(updated[name + ".stl"]).buffer),
       ),
   );
-  const simulated = simulate(assembly(reloaded, 72, false), 72, 750, HD);
-  const expected = penumbra(simulated, 72, 750);
+  const guide = new TextDecoder().decode(updated["Assembly.txt"]);
+  const height = Number(guide.match(/LED center (\d+) mm/)[1]);
+  assert.ok(height >= 60 && height <= 90);
+  assert.ok(guide.includes((height + 11.4).toFixed(1) + " mm"));
+  assert.ok(
+    (await p.locator(".settingHelp").first().innerText()).includes(
+      (height + 11.4).toFixed(1) + " mm",
+    ),
+  );
+  const simulated = simulate(
+    assembly(reloaded, height, false),
+    height,
+    750,
+    HD,
+  );
+  const expected = penumbra(simulated, height, 750);
   const packed = await p.locator(".wall canvas").evaluate(async (c) => {
     if (
       c.width !== 4096 ||

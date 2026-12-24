@@ -1,3 +1,4 @@
+import { maxLedHeight } from "./autoHeight";
 import { SettingLabel, thresholdHelp, type Setting } from "./SettingLabel";
 import {
   useLayoutEffect,
@@ -114,10 +115,10 @@ type Selection = {
   threshold: number;
   inverse: boolean;
   crop: Crop;
-  heightMM: number;
   diameter: number;
 };
 type Verified = {
+  height: number;
   limits: { minHeight: number; minDiameter: number };
   selection: Selection;
   items: ReturnType<typeof parts>;
@@ -133,24 +134,16 @@ export function Editor({ throne }: { throne: boolean }) {
     threshold: 50,
     inverse: false,
     crop: throne ? { x: -0.028, y: -0.021, size: 89 } : initialCrop,
-    heightMM: throne ? 90 : 72,
     diameter: defaultDiameterCM,
   });
   const [verified, commit] = useState<Verified>();
-  const {
-    file,
-    image,
-    prepared,
-    mode,
-    crop,
-    threshold,
-    inverse,
-    heightMM,
-    diameter,
-  } = choice;
+  const { file, image, prepared, mode, crop, threshold, inverse, diameter } =
+    choice;
   const result = verified?.items;
-  const { diameter: shownDiameter, heightMM: shownHeight } =
-    verified?.selection ?? choice;
+  const shownDiameter = verified?.selection.diameter ?? diameter;
+  const shownHeight = verified?.height ?? maxLedHeight;
+  const [previewHeight, setPreviewHeight] = useState<number>();
+  const heightMM = previewHeight ?? shownHeight;
   const overlap = verified?.overlap ?? 0,
     bridges = verified?.bridges ?? 0;
   const [pending, select] = useState<Source>(),
@@ -166,6 +159,7 @@ export function Editor({ throne }: { throne: boolean }) {
   const checking = choice !== verified?.selection && !error;
   function propose(changes: Partial<Selection>) {
     E("");
+    setPreviewHeight(undefined);
     choose((previous) => ({ ...previous, ...changes }));
   }
   const draft = useRef<HTMLCanvasElement>(null);
@@ -179,7 +173,6 @@ export function Editor({ throne }: { throne: boolean }) {
       threshold: 50,
       crop: initialCrop,
       inverse: false,
-      heightMM: 72,
       diameter: defaultDiameterCM,
     });
     setLed(colors[0][1]);
@@ -278,6 +271,7 @@ export function Editor({ throne }: { throne: boolean }) {
     function reject(message: string) {
       if (!active) return;
       worker?.terminate();
+      setPreviewHeight(undefined);
       if (verified) choose(verified.selection);
       E(message);
     }
@@ -296,6 +290,7 @@ export function Editor({ throne }: { throne: boolean }) {
             return;
           }
           if ("preview" in data) {
+            setPreviewHeight(data.height);
             if (draft.current) drawSimulation(draft.current, data.preview);
             return;
           }
@@ -310,6 +305,7 @@ export function Editor({ throne }: { throne: boolean }) {
               .current!.getContext("2d")!
               .putImageData(new ImageData(data.shadow, HD, HD), 0, 0);
             commit({
+              height: data.height,
               selection: choice,
               limits: data.limits,
               items,
@@ -326,7 +322,6 @@ export function Editor({ throne }: { throne: boolean }) {
             pixels,
             threshold: threshold * 2.55,
             invert: inverse,
-            height: heightMM,
             diameter: diameter * 10,
           },
           [pixels.buffer],
@@ -533,17 +528,8 @@ export function Editor({ throne }: { throne: boolean }) {
               </div>
             </div>
             <Range
-              label="LED distance from wall"
-              description={`Distance to the LED center. The box will be ${(lid(heightMM) + plate).toFixed(1)} mm deep.${limits.minHeight > 60 ? ` This crop needs at least ${limits.minHeight} mm.` : ""}`}
-              value={heightMM}
-              set={(heightMM) => propose({ heightMM })}
-              unit=" mm"
-              min={Math.min(limits.minHeight, heightMM)}
-              max={90}
-            />
-            <Range
               label="Projection diameter"
-              description={`The ${(2 * outer) / 10} cm box spans ${((2 * outer * 10) / diameter).toFixed(1)}% of the light circle. The rim hides ${(excludedWidth(heightMM) / 10).toFixed(1)} cm at the center.${limits.minDiameter > 32 ? ` This crop needs at least ${limits.minDiameter} cm.` : ""}`}
+              description={`${checking ? "Optimizing LED position…" : result ? `Box depth ${(lid(shownHeight) + plate).toFixed(1)} mm.` : ""} The ${(2 * outer) / 10} cm box spans ${((2 * outer * 10) / diameter).toFixed(1)}% of the light circle. The rim hides ${(excludedWidth(heightMM) / 10).toFixed(1)} cm at the center.${limits.minDiameter > 32 ? ` This crop needs at least ${limits.minDiameter} cm.` : ""}`}
               value={diameter}
               set={(diameter) => propose({ diameter })}
               unit=" cm"
@@ -716,7 +702,7 @@ export function Editor({ throne }: { throne: boolean }) {
           current={pending === file ? { mode, threshold, inverse } : undefined}
           initial={pending === file ? crop : initialCrop}
           diameter={diameter}
-          height={heightMM}
+          initialHeight={heightMM}
           onCancel={cancelCrop}
           onApply={(selected, art, settings) => {
             propose({
