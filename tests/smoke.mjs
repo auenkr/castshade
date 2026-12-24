@@ -39,7 +39,37 @@ try {
     );
     return files;
   };
+  // Hold generation to prove the wall responds independently of the worker.
+  await p.addInitScript(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (...args) {
+      if (window.pauseGeneration && args[0]?.diameter) {
+        window.resumeGeneration = () => {
+          window.pauseGeneration = false;
+          delete window.resumeGeneration;
+          send.apply(this, args);
+        };
+      } else send.apply(this, args);
+    };
+    window.pauseGeneration = location.search.includes("throne");
+  });
+  const draft = p.locator('.wall canvas[aria-label="Estimated shadow"]');
   await p.goto(server.resolvedUrls.local[0] + "?example=throne");
+  await p.waitForFunction(() => !!window.resumeGeneration);
+  assert.ok(await draft.isVisible());
+  assert.ok(
+    await draft.evaluate((c) => {
+      const data = c
+        .getContext("2d")
+        .getImageData(0, 0, c.width, c.height).data;
+      return data.some(
+        (v, i) => i % 4 === 3 && v === 255 && i < data.length * 0.4,
+      );
+    }),
+  );
+  assert.ok(await p.getByText("Export STL").isDisabled());
+  await p.evaluate(() => window.resumeGeneration());
+  await p.locator('.wall canvas[width="800"]').waitFor();
   await verified.waitFor();
   assert.equal(await p.locator(".source b").innerText(), "Throne.svg");
   await p.goto(server.resolvedUrls.local[0]);
@@ -94,7 +124,17 @@ try {
     "288",
   );
   assert.equal(await p.locator(".rejected").count(), 0);
+  await p.evaluate(() => {
+    window.pauseGeneration = true;
+  });
   await diameter.press("Home");
+  await p.waitForFunction(() => !!window.resumeGeneration);
+  assert.ok(await draft.isVisible());
+  assert.match(await p.locator(".measure").innerText(), /32 cm/);
+  assert.doesNotMatch(await p.locator(".measure").innerText(), /overlap/);
+  assert.ok(await p.getByText("Export STL").isDisabled());
+  assert.equal(await p.getByText("4K PNG").count(), 0);
+  await p.evaluate(() => window.resumeGeneration());
   assert.equal(await p.locator(".light").isVisible(), true);
   await verified.waitFor();
   assert.equal(await diameter.getAttribute("aria-valuenow"), "32");

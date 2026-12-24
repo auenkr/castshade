@@ -91,7 +91,7 @@ export function connect(cells: Uint8Array) {
   }
 }
 
-function isDark(
+export function isDark(
   pixels: Uint8ClampedArray,
   i: number,
   threshold: number,

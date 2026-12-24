@@ -1,5 +1,11 @@
 import { SettingLabel, thresholdHelp, type Setting } from "./SettingLabel";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import {
   BookOpen,
@@ -46,6 +52,8 @@ import {
 import {
   CropDialog,
   drawCrop,
+  drawEstimate,
+  drawSimulation,
   initialCrop,
   type Source,
   type Crop,
@@ -160,6 +168,8 @@ export function Editor({ throne }: { throne: boolean }) {
     E("");
     choose((previous) => ({ ...previous, ...changes }));
   }
+  const draft = useRef<HTMLCanvasElement>(null);
+  const estimating = checking && !!image;
   const canvas = useRef<HTMLCanvasElement>(null),
     view = useRef<HTMLDivElement>(null),
     input = useRef<HTMLInputElement>(null),
@@ -247,6 +257,19 @@ export function Editor({ throne }: { throne: boolean }) {
       if (f !== sample && !next.has(f)) URL.revokeObjectURL(f.url);
     activeFiles.current = next;
   }, [file, verified, pending]);
+  useLayoutEffect(() => {
+    if (estimating && image) {
+      drawEstimate(
+        draft.current!,
+        image,
+        crop,
+        threshold,
+        inverse,
+        heightMM,
+        diameter * 10,
+      );
+    }
+  }, [choice, estimating]);
   useEffect(() => {
     if (!image || choice === verified?.selection) return;
     setStage("Checking projection…");
@@ -270,6 +293,10 @@ export function Editor({ throne }: { throne: boolean }) {
           if (!active) return;
           if ("stage" in data) {
             setStage(data.stage);
+            return;
+          }
+          if ("preview" in data) {
+            if (draft.current) drawSimulation(draft.current, data.preview);
             return;
           }
           worker?.terminate();
@@ -564,31 +591,41 @@ export function Editor({ throne }: { throne: boolean }) {
               {
                 display: model ? "none" : "grid",
                 "--scale": zoom / 100,
-                "--box": ((2 * outer) / (shownDiameter * 10)) * 100 + "%",
+                "--box": ((2 * outer) / (diameter * 10)) * 100 + "%",
               } as CSSProperties
             }
           >
             <div
               className="light"
               style={{
-                visibility: result ? "visible" : "hidden",
-                background: gradient(led, shownHeight, shownDiameter * 10),
+                visibility: result || estimating ? "visible" : "hidden",
+                background: gradient(led, heightMM, diameter * 10),
               }}
             >
               <canvas
                 ref={canvas}
                 width={HD}
                 height={HD}
-                style={{ opacity: result ? 1 : 0 }}
+                style={{ display: estimating ? "none" : "block" }}
               />
-              {result && <div className="cover" title="Opaque front cover" />}
+              {estimating && (
+                <canvas ref={draft} aria-label="Estimated shadow" />
+              )}
+              {(result || estimating) && (
+                <div className="cover" title="Opaque front cover" />
+              )}
             </div>
           </div>
           {model && <div className="model" ref={view} />}
           {model && gpu && (
             <p className="notice">Enable WebGL to inspect the mesh.</p>
           )}
-          {result && checking && <div className="validationNote">{stage}</div>}
+          {(result || estimating) && checking && (
+            <div className="validationNote">
+              {!model && "Preview · "}
+              {stage}
+            </div>
+          )}
           {result && error && (
             <div className="validationNote rejected" role="alert">
               <span>{error} Kept the last valid design.</span>
@@ -597,7 +634,7 @@ export function Editor({ throne }: { throne: boolean }) {
               </button>
             </div>
           )}
-          {!result && (
+          {!result && (!estimating || model) && (
             <p role="status" className="notice">
               {error || stage}
             </p>
@@ -621,7 +658,7 @@ export function Editor({ throne }: { throne: boolean }) {
               <Scan />
             </button>
           </div>
-          {!model && result && (
+          {!model && result && !checking && (
             <button
               className="split inside png"
               onClick={() =>
@@ -659,8 +696,8 @@ export function Editor({ throne }: { throne: boolean }) {
             </button>
           ) : (
             <div className="measure">
-              Ø {shownDiameter} cm{" "}
-              {result && (
+              Ø {diameter} cm{" "}
+              {result && !checking && (
                 <span title="Intersection over union of selected and simulated shadows in the usable area">
                   {" "}
                   · {Math.round(overlap * 100)}% shadow overlap

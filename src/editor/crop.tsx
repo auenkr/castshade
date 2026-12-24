@@ -1,5 +1,11 @@
 import { SettingLabel, thresholdHelp } from "./SettingLabel";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { Move, RotateCcw, X, ArrowRight } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Slider } from "../components/ui/slider";
@@ -13,7 +19,8 @@ import {
 import Draft from "./generate.worker?worker&inline";
 import { gradient } from "./projection";
 import { Switch } from "../components/ui/switch";
-import { N, outer } from "./geometry";
+import { N, outer, isDark } from "./geometry";
+import { wallRGB, spread } from "./lighting";
 import { excludedWidth } from "./simulator";
 
 export type Source = { url: string; name: string };
@@ -23,18 +30,57 @@ export function drawCrop(canvas: HTMLCanvasElement, im: Artwork, crop: Crop) {
   const ctx = canvas.getContext("2d")!;
   const width = im instanceof HTMLImageElement ? im.naturalWidth : im.width;
   const height = im instanceof HTMLImageElement ? im.naturalHeight : im.height;
-  const scale = (N * crop.size) / 100 / Math.max(width, height);
+  const size = canvas.width;
+  const scale = (size * crop.size) / 100 / Math.max(width, height);
   const w = width * scale,
     h = height * scale;
-  ctx.clearRect(0, 0, N, N);
+  ctx.clearRect(0, 0, size, size);
   ctx.drawImage(
     im,
-    N * (0.5 + crop.x) - w / 2,
-    N * (0.5 + crop.y) - h / 2,
+    size * (0.5 + crop.x) - w / 2,
+    size * (0.5 + crop.y) - h / 2,
     w,
     h,
   );
   return ctx;
+}
+// Use a small, reusable canvas for interactive changes. The worker replaces
+// this target silhouette with the actual panel projection once available.
+export function drawEstimate(
+  canvas: HTMLCanvasElement,
+  image: Artwork,
+  crop: Crop,
+  threshold: number,
+  inverse: boolean,
+  height: number,
+  diameter: number,
+) {
+  const size = N / 2;
+  if (canvas.width !== size) canvas.width = canvas.height = size;
+  canvas.getContext("2d", { willReadFrequently: true });
+  const ctx = drawCrop(canvas, image, crop);
+  const frame = ctx.getImageData(0, 0, size, size);
+  const pixels = frame.data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const blocked = isDark(pixels, i, threshold * 2.55, inverse);
+    pixels[i] = wallRGB[0];
+    pixels[i + 1] = wallRGB[1];
+    pixels[i + 2] = wallRGB[2];
+    pixels[i + 3] = blocked ? 255 : 0;
+  }
+  ctx.putImageData(frame, 0, 0);
+  const middle = (excludedWidth(height) * size) / diameter;
+  ctx.fillStyle = "rgb(" + wallRGB.join(",") + ")";
+  ctx.fillRect((size - middle) / 2, (size - middle) / 2, middle, middle);
+  canvas.style.filter = `blur(${(spread(diameter / 4, height) * size) / diameter}px)`;
+}
+export function drawSimulation(
+  canvas: HTMLCanvasElement,
+  pixels: Uint8ClampedArray<ArrayBuffer>,
+) {
+  canvas.width = canvas.height = N;
+  canvas.style.filter = "none";
+  canvas.getContext("2d")!.putImageData(new ImageData(pixels, N, N), 0, 0);
 }
 type Props = {
   file: Source;
@@ -63,6 +109,7 @@ export function CropDialog({
   const [settings, adjust] = useState<Settings>(
     current ?? { mode: "tones", threshold: 50, inverse: false },
   );
+  const [early, setEarly] = useState<{ image: Artwork; settings: Settings }>();
   const [problem, fail] = useState("");
   const [busy, working] = useState(true);
   const [bridges, report] = useState<number>();
@@ -90,7 +137,9 @@ export function CropDialog({
         if (!im.naturalWidth || !im.naturalHeight) return invalid();
         try {
           drawCrop(canvas.current!, im, initial);
-          const result = await prepare(im);
+          const result = await prepare(im, (image, settings) => {
+            if (live) setEarly({ image, settings });
+          });
           if (live) {
             setArt(result);
             adjust(current ?? result.suggested);
@@ -108,6 +157,20 @@ export function CropDialog({
       el.close();
     };
   }, [file]);
+  useLayoutEffect(() => {
+    const source = art ? sourceFor(art, settings) : early?.image;
+    const config = art ? settings : early?.settings;
+    if (source && config)
+      drawEstimate(
+        preview.current!,
+        source,
+        crop,
+        config.threshold,
+        config.inverse,
+        height,
+        diameter * 10,
+      );
+  }, [art, early, crop, settings, height, diameter]);
   useEffect(() => {
     if (!art) return;
     drawCrop(canvas.current!, art.original, crop);
@@ -146,9 +209,7 @@ export function CropDialog({
           fail(data.error);
           return;
         }
-        preview
-          .current!.getContext("2d")!
-          .putImageData(new ImageData(data.preview, size, size), 0, 0);
+        drawSimulation(preview.current!, data.preview);
         report(data.bridges);
       };
       worker.postMessage(
@@ -248,8 +309,7 @@ export function CropDialog({
               className="draftDisc"
               style={{
                 background: gradient(led, height, diameter * 10),
-                visibility:
-                  bridges === undefined || problem ? "hidden" : "visible",
+                visibility: (!art && !early) || problem ? "hidden" : "visible",
               }}
             >
               <canvas width={size} height={size} ref={preview} />
@@ -259,7 +319,7 @@ export function CropDialog({
               />
             </div>
             {busy && (
-              <div role="status" className="draftInfo">
+              <div role="status" className="draftInfo bottom-1">
                 {art ? "Checking the box…" : "Analyzing image…"}
               </div>
             )}

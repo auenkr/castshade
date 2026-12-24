@@ -117,7 +117,10 @@ export function suggest(pixels: Uint8ClampedArray) {
   const photo = hist.filter((n) => n > 8).length > 45;
   return { transparent, tones, photo };
 }
-export async function prepare(im: HTMLImageElement): Promise<Prepared> {
+export async function prepare(
+  im: HTMLImageElement,
+  onEstimate: (image: Artwork, settings: Settings) => void,
+): Promise<Prepared> {
   const scale = Math.min(1, 2048 / Math.max(im.naturalWidth, im.naturalHeight));
   const original = surface(
     Math.max(1, Math.round(im.naturalWidth * scale)),
@@ -142,6 +145,7 @@ export async function prepare(im: HTMLImageElement): Promise<Prepared> {
     mask.fillStyle = "black";
     mask.fillRect(0, 0, original.width, original.height);
   } else if (photo) {
+    onEstimate(original, tones);
     const scores = await detect(pixels);
     if (scores) {
       const data = ctx.createImageData(size, size);

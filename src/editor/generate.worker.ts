@@ -14,6 +14,7 @@ export type Request = {
 };
 export type Response =
   | { stage: string }
+  | { preview: Uint8ClampedArray<ArrayBuffer>; bridges: number }
   | { error: string }
   | {
       meshes: PackedMesh[];
@@ -22,6 +23,17 @@ export type Response =
       limits: ReturnType<typeof projectionLimits>;
       bridges: number;
     };
+function renderShadow(detail: Uint8Array, height: number, diameter: number) {
+  const alpha = penumbra(detail, height, diameter);
+  const shadow = new Uint8ClampedArray(detail.length * 4);
+  for (let i = 0; i < detail.length; i++) {
+    shadow[4 * i] = wallRGB[0];
+    shadow[4 * i + 1] = wallRGB[1];
+    shadow[4 * i + 2] = wallRGB[2];
+    shadow[4 * i + 3] = alpha[i];
+  }
+  return shadow;
+}
 self.onmessage = ({ data }: MessageEvent<Request>) => {
   try {
     const { pixels, threshold, invert, height, diameter } = data;
@@ -41,26 +53,18 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     if (!overlap)
       throw Error("No matching silhouette. Adjust the crop or threshold.");
     const bridges = d.panels.reduce((n, p) => n + p.bridges, 0);
-    if (!data.previewOnly)
-      self.postMessage({ stage: "Rendering 4K projection…" });
-    const detail = data.previewOnly
-      ? blocked
-      : simulate(assembly(items, height, false), height, diameter, HD);
-    const alpha = penumbra(detail, height, diameter);
-    const shadow = new Uint8ClampedArray(detail.length * 4);
-    for (let i = 0; i < detail.length; i++) {
-      shadow[4 * i] = wallRGB[0];
-      shadow[4 * i + 1] = wallRGB[1];
-      shadow[4 * i + 2] = wallRGB[2];
-      shadow[4 * i + 3] = alpha[i];
-    }
-    if (data.previewOnly) {
-      self.postMessage(
-        { preview: shadow, bridges },
-        { transfer: [shadow.buffer] },
-      );
-      return;
-    }
+    // Show support bridges and panel details while the 4K pass runs.
+    const preview = renderShadow(blocked, height, diameter);
+    self.postMessage({ preview, bridges }, { transfer: [preview.buffer] });
+    if (data.previewOnly) return;
+    self.postMessage({ stage: "Rendering 4K projection…" });
+    const detail = simulate(
+      assembly(items, height, false),
+      height,
+      diameter,
+      HD,
+    );
+    const shadow = renderShadow(detail, height, diameter);
     const meshes = items.map(({ geometry: g }) => ({
       position: g.getAttribute("position").array as Float32Array,
       index: g.index!.array as Uint16Array | Uint32Array,
