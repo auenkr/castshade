@@ -37,6 +37,7 @@ export function exportPNG(
   diameter: number,
   led: string,
   height: number,
+  artwork: HTMLCanvasElement,
 ) {
   const c = document.createElement("canvas");
   const size = mask.width,
@@ -61,6 +62,11 @@ export function exportPNG(
   ctx.beginPath();
   ctx.roundRect(mid - w, mid - w, w * 2, w * 2, w * 0.06);
   ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.globalAlpha = 0.78;
+  ctx.drawImage(artwork, mid - w, mid - w, 2 * w, 2 * w);
+  ctx.restore();
   ctx.strokeStyle = "#ffffff22";
   ctx.lineWidth = size / 1000;
   ctx.stroke();

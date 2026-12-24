@@ -14,6 +14,12 @@ The review dialog shows the source beside an estimate of the wall projection. Tu
 
 The crop preview checks all seven printable meshes and simulates their projection at 800 × 800 before enabling generation. The final preview simulates those meshes at 4096 × 4096. Automatic subject extraction runs locally in an ONNX Runtime WebAssembly worker. The model and runtime load from the same site (about 20 MB total). Contrast processing is available if the model fails to load. Images and clipboard contents stay on the device. See the [model notice](public/models/NOTICE.txt) and [Apache 2.0 license](public/models/LICENSE.txt).
 
+## Front cover artwork
+
+The front cover matches the verified shadow silhouette, including the crop, background removal, threshold and inversion. The artwork keeps the center visible and omits the structural bridges. Click **Front cover** or the box on the wall to choose a separate image. Its colors and proportions are preserved, with ivory padding if needed. This override stays in place when you change the shadow. Choose **Match shadow** to restore automatic artwork.
+
+The 3D model, wall preview and 4K PNG show the decorated cover. **Export STL** includes an 800 × 800 pixel **Front artwork.png** in the ZIP. Print it at 60 × 60 mm on adhesive paper and apply it to the smooth outer face with the wire exit at the top. The seven STL parts are unchanged by this decorative layer.
+
 ## Light and projection settings
 
 **Automatic LED placement** compares distances from 60 to 90 mm in 6 mm steps in a local worker. It excludes distances that put the rim beyond the LED’s ±80° half-intensity angle. It samples rays through each panel pattern, including support bridges, and ranks the results by shadow overlap with a small bonus for sharper outer edges. It uses the highest-ranked design that passes mesh and projection checks. The preview, post, panel cuts, box depth and exported assembly instructions use that distance. Use the LED position in the assembly instructions for your particular print.

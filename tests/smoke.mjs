@@ -26,7 +26,7 @@ try {
   p.setDefaultTimeout(30000);
   const verified = p.getByText("Mesh verified");
   const generate = p.getByText("Generate shadow");
-  const upload = p.locator("input[type=file]");
+  const upload = p.getByLabel("Shadow source image", { exact: true });
   const save = async (name) => {
     const dl = p.waitForEvent("download");
     await p.getByText("Export STL").click();
@@ -37,6 +37,9 @@ try {
       Object.keys(files).filter((f) => f.endsWith(".stl")).length,
       7,
     );
+    const decal = Buffer.from(files["Front artwork.png"]);
+    assert.equal(decal.readUInt32BE(16), 800);
+    assert.equal(decal.readUInt32BE(20), 800);
     return files;
   };
   const saveProjection = async (name) => {
@@ -271,6 +274,38 @@ try {
     assert.ok(Math.abs(badge.x + badge.width - button.x - button.width) < 1);
   };
   await checkDimensions();
+  const cover = p.locator(".wall .cover img");
+  const matched = await cover.getAttribute("src");
+  assert.equal(
+    matched,
+    "data:image/png;base64," +
+      Buffer.from(original["Front artwork.png"]).toString("base64"),
+  );
+  const chooser = p.waitForEvent("filechooser");
+  await p.getByRole("button", { name: "Change front cover image" }).click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "front.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#cf5831"/><rect width="50" height="50" fill="#116b81"/></svg>',
+    ),
+  });
+  await p.getByText("Custom image").waitFor();
+  assert.notEqual(await cover.getAttribute("src"), matched);
+  assert.ok(await verified.isVisible());
+  const decorated = await save("decorated");
+  assert.notDeepEqual(
+    decorated["Front artwork.png"],
+    original["Front artwork.png"],
+  );
+  for (const key of Object.keys(original).filter((k) => k.endsWith(".stl")))
+    assert.deepEqual(decorated[key], original[key]);
+  await p.screenshot({ path: join(dir, "custom-cover.png") });
+  await p.getByRole("button", { name: "Match shadow" }).click();
+  assert.equal(await cover.getAttribute("src"), matched);
+  await p.screenshot({ path: join(dir, "matched-cover.png") });
   await p.getByText("See inside").click();
   await p.locator(".model canvas").waitFor();
   await p.getByText("Close box").click();
@@ -347,6 +382,10 @@ try {
   assert.deepEqual(sample, [0, 0, 255, 0]);
   await p.screenshot({ path: join(dir, "projected.png") });
   const updated = await save("crop");
+  assert.notDeepEqual(
+    original["Front artwork.png"],
+    updated["Front artwork.png"],
+  );
   assert.notDeepEqual(original["Right.stl"], updated["Right.stl"]);
   const reloaded = ["Wall plate", "Wire tube", "Front cover", ...names].map(
     (name) =>
