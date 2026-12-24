@@ -203,20 +203,13 @@ export function guide(height: number, diameter: number) {
 
 Glue the PCB back to one end of the Ø8 × ${(lid(height) - height - stackDepth).toFixed(2)} mm tube. Feed two fine insulated leads (each ≤0.6 mm OD) through the bore. Lay them in the 2 × 1.2 mm inner cover groove, exiting at the top edge. Center the tube over the groove start and bond it to the inside of the cover. The LED lens must face the wall, ${height} mm from it. Check the spacing before bonding and keep glue off the lens. Provide strain relief and seal the cable exit against light leaks.
 
-4. Looking at the wall, fit Top, Right, Bottom and Left clockwise. The print-bed face goes outside. Fit the narrow solid band at print Y = 0 around the ${mount.rimHeight} mm raised rim, with the wide keyhole openings at the bottom. Seat all four edges flat on the plate. Bond them after the dry fit. The wide solid band meets the front cover. Dry-fit the 45° corners, tape and test coverage and temperature in the dark, then bond the edges. Secure the opaque cover after checking alignment. Avoid adhesive in the openings. After the adhesive cures, hang the box and check both screws are seated. Leave cable slack for removal.
-
-5. Print Front artwork.png at ${2 * outer} × ${2 * outer} mm on adhesive paper. Apply it to the smooth outside face with the wire exit at the top. The STL stays opaque and carries no color.`;
+4. Looking at the wall, fit Top, Right, Bottom and Left clockwise. The print-bed face goes outside. Fit the narrow solid band at print Y = 0 around the ${mount.rimHeight} mm raised rim, with the wide keyhole openings at the bottom. Seat all four edges flat on the plate. Bond them after the dry fit. The wide solid band meets the front cover. Dry-fit the 45° corners, tape and test coverage and temperature in the dark, then bond the edges. Secure the opaque cover after checking alignment. Avoid adhesive in the openings. After the adhesive cures, hang the box and check both screws are seated. Leave cable slack for removal.`;
 }
-export function archive(
-  items: ReturnType<typeof parts>,
-  instructions: string,
-  artwork?: Uint8Array,
-) {
+export function archive(items: ReturnType<typeof parts>, instructions: string) {
   const files: Record<string, Uint8Array> = {
     "Assembly.txt": strToU8(instructions),
     "Wall template.svg": strToU8(mountingTemplate()),
   };
-  if (artwork) files["Front artwork.png"] = artwork;
   for (const item of items) {
     const data = new STLExporter().parse(item, { binary: true });
     files[item.name + ".stl"] = new Uint8Array(data.buffer);
@@ -226,14 +219,10 @@ export function archive(
 export function download(
   items: ReturnType<typeof parts>,
   instructions: string,
-  coverUrl: string,
 ) {
-  const png = Uint8Array.from(atob(coverUrl.split(",")[1]), (c) =>
-    c.charCodeAt(0),
-  );
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob([new Uint8Array(archive(items, instructions, png))], {
+    new Blob([new Uint8Array(archive(items, instructions))], {
       type: "application/zip",
     }),
   );
@@ -349,7 +338,6 @@ export function render(
   split: boolean,
   cutaway: boolean,
   ledColor: string,
-  artwork: HTMLCanvasElement,
 ) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   el.append(r.domElement);
@@ -374,18 +362,6 @@ export function render(
   light.position.set(4, 9, 6);
   scene.add(light, new T.HemisphereLight(0xffffff, 0x807870, 1.65));
   const built = assembly(items, height, split);
-  // The cover prints outside down and rotates 180° during assembly.
-  // Undo that rotation on the decal so text reads correctly from the room.
-  const texture = new T.CanvasTexture(artwork);
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy());
-  const decal = new T.Mesh(
-    new T.PlaneGeometry(2 * outer, 2 * outer),
-    new T.MeshStandardMaterial({ map: texture, roughness: 0.9 }),
-  );
-  decal.rotation.y = Math.PI;
-  decal.position.z = -0.02;
-  built[2].add(decal);
   scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 4));
   const electronics = ledAssembly(height, ledColor);
   electronics.position.set(split ? 103 : 0, 0, split ? 22 : 0);
@@ -414,9 +390,6 @@ export function render(
   return () => {
     observer.disconnect();
     controls.dispose();
-    texture.dispose();
-    decal.geometry.dispose();
-    decal.material.dispose();
     for (const obj of electronics.children)
       if (obj instanceof T.Mesh) {
         obj.geometry.dispose();

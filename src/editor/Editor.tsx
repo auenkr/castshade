@@ -1,8 +1,6 @@
-import { shadowCover, customCover } from "./cover";
 import { maxLedHeight } from "./autoHeight";
 import { SettingLabel, thresholdHelp, type Setting } from "./SettingLabel";
 import {
-  useMemo,
   useLayoutEffect,
   useEffect,
   useRef,
@@ -121,7 +119,6 @@ type Selection = {
   diameter: number;
 };
 type Verified = {
-  cover: HTMLCanvasElement;
   height: number;
   limits: { minHeight: number; minDiameter: number };
   selection: Selection;
@@ -144,24 +141,6 @@ export function Editor({ throne }: { throne: boolean }) {
   const { file, image, prepared, mode, crop, threshold, inverse, diameter } =
     choice;
   const result = verified?.items;
-  const [override, setOverride] = useState<HTMLCanvasElement>();
-  const [coverError, setCoverError] = useState("");
-  const [loadingCover, setLoadingCover] = useState(false);
-  const coverInput = useRef<HTMLInputElement>(null);
-  const cover = override ?? verified?.cover;
-  const coverUrl = useMemo(() => cover?.toDataURL("image/png"), [cover]);
-  async function changeCover(file?: File) {
-    if (!file) return;
-    setCoverError("");
-    setLoadingCover(true);
-    try {
-      setOverride(await customCover(file));
-    } catch {
-      setCoverError("Choose a readable cover image up to 32 MB.");
-    } finally {
-      setLoadingCover(false);
-    }
-  }
   const shownDiameter = verified?.selection.diameter ?? diameter;
   const shownHeight = verified?.height ?? maxLedHeight;
   const [previewHeight, setPreviewHeight] = useState<number>();
@@ -302,7 +281,6 @@ export function Editor({ throne }: { throne: boolean }) {
         const c = document.createElement("canvas");
         c.width = c.height = N;
         const pixels = drawCrop(c, image, crop).getImageData(0, 0, N, N).data;
-        const artwork = shadowCover(pixels, threshold * 2.55, inverse);
         worker = new Generator();
         worker.onerror = () =>
           reject("Could not check this change. Try a simpler crop.");
@@ -330,7 +308,6 @@ export function Editor({ throne }: { throne: boolean }) {
             commit({
               height: data.height,
               selection: choice,
-              cover: artwork,
               limits: data.limits,
               items,
               bridges: data.bridges,
@@ -369,7 +346,7 @@ export function Editor({ throne }: { throne: boolean }) {
     [result],
   );
   useEffect(() => {
-    if (!model || !result || !cover) return;
+    if (!model || !result) return;
     try {
       return render(
         view.current!,
@@ -379,12 +356,11 @@ export function Editor({ throne }: { throne: boolean }) {
         split,
         cutaway,
         led,
-        cover,
       );
     } catch {
       G(true);
     }
-  }, [model, result, shownHeight, zoom, split, cutaway, led, cover]);
+  }, [model, result, shownHeight, zoom, split, cutaway, led]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !pending && !dialog.current?.open) F(false);
@@ -427,10 +403,8 @@ export function Editor({ throne }: { throne: boolean }) {
             <span>Assembly guide</span>
           </button>
           <Button
-            disabled={!result || checking || loadingCover}
-            onClick={() =>
-              result && coverUrl && download(result, instructions, coverUrl)
-            }
+            disabled={!result || checking}
+            onClick={() => result && download(result, instructions)}
             className="h-10 px-5 rounded-lg font-semibold"
           >
             <Download />
@@ -476,7 +450,6 @@ export function Editor({ throne }: { throne: boolean }) {
               </p>
             )}
             <input
-              aria-label="Shadow source image"
               ref={input}
               type="file"
               hidden
@@ -486,56 +459,6 @@ export function Editor({ throne }: { throne: boolean }) {
                 e.target.value = "";
               }}
             />
-            <div className="coverOptions">
-              <button
-                type="button"
-                disabled={loadingCover}
-                onClick={() => coverInput.current?.click()}
-                aria-label="Change front cover image"
-              >
-                {coverUrl && <img src={coverUrl} alt="" />}
-                <span>
-                  Front cover
-                  <small>
-                    {loadingCover
-                      ? "Loading…"
-                      : override
-                        ? "Custom image"
-                        : "Matches shadow"}
-                  </small>
-                </span>
-                <Upload aria-hidden />
-              </button>
-              {override && (
-                <button
-                  type="button"
-                  className="sourceEdit"
-                  disabled={loadingCover}
-                  onClick={() => {
-                    setOverride(undefined);
-                    setCoverError("");
-                  }}
-                >
-                  <RotateCcw /> Match shadow
-                </button>
-              )}
-              <input
-                hidden
-                type="file"
-                aria-label="Front cover image"
-                accept="image/*"
-                ref={coverInput}
-                onChange={(e) => {
-                  changeCover(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-              {coverError && (
-                <p role="alert" className="text-xs text-primary">
-                  {coverError}
-                </p>
-              )}
-            </div>
           </section>
           <section>
             <h2>
@@ -685,16 +608,7 @@ export function Editor({ throne }: { throne: boolean }) {
                 <canvas ref={draft} aria-label="Estimated shadow" />
               )}
               {(result || estimating) && (
-                <button
-                  className="cover"
-                  type="button"
-                  disabled={loadingCover}
-                  aria-label="Choose front artwork"
-                  title="Change front cover image"
-                  onClick={() => coverInput.current?.click()}
-                >
-                  {coverUrl && <img alt="" src={coverUrl} />}
-                </button>
+                <div className="cover" title="Opaque front cover" />
               )}
             </div>
           </div>
@@ -750,14 +664,7 @@ export function Editor({ throne }: { throne: boolean }) {
             <button
               className="split inside png"
               onClick={() =>
-                cover &&
-                exportPNG(
-                  canvas.current!,
-                  shownDiameter * 10,
-                  led,
-                  shownHeight,
-                  cover,
-                )
+                exportPNG(canvas.current!, shownDiameter * 10, led, shownHeight)
               }
             >
               <Download />
