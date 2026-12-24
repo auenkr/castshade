@@ -112,6 +112,7 @@ type Selection = {
   image?: Artwork;
   prepared?: Prepared;
   mode: Mode;
+  removeBackground?: boolean;
   threshold: number;
   inverse: boolean;
   crop: Crop;
@@ -473,7 +474,11 @@ export function Editor({ throne }: { throne: boolean }) {
             </h2>
             <Range
               label="Threshold"
-              help={thresholdHelp(mode, inverse, prepared?.transparent)}
+              help={thresholdHelp(
+                mode,
+                inverse,
+                choice.removeBackground || prepared?.transparent,
+              )}
               value={threshold}
               set={(threshold) => propose({ threshold })}
               unit="%"
@@ -710,7 +715,16 @@ export function Editor({ throne }: { throne: boolean }) {
           file={pending}
           led={led}
           previous={pending === file ? prepared : undefined}
-          current={pending === file ? { mode, threshold, inverse } : undefined}
+          current={
+            pending === file
+              ? {
+                  mode,
+                  threshold,
+                  inverse,
+                  removeBackground: choice.removeBackground,
+                }
+              : undefined
+          }
           initial={pending === file ? crop : initialCrop}
           diameter={diameter}
           initialHeight={heightMM}
@@ -718,6 +732,7 @@ export function Editor({ throne }: { throne: boolean }) {
           onApply={(selected, art, settings) => {
             propose({
               ...settings,
+              removeBackground: !!settings.removeBackground,
               prepared: art,
               file: pending,
               image: sourceFor(art, settings),

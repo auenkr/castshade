@@ -823,3 +823,26 @@ dialog::backdrop {
     top: 110px;
   }
 }
+.cropStage.transparent {
+  background: repeating-conic-gradient(#ddd 0 25%, #fafafa 0 50%) 0 0 / 18px
+    18px;
+}
+.backgroundControl {
+  margin-top: 14px;
+  background: #1c1c1f;
+  border: 1px solid #ffffff14;
+  padding: 9px 12px;
+  border-radius: 9px;
+}
+.backgroundControl label {
+  flex: 1;
+  cursor: pointer;
+  font-weight: 500;
+}
+.backgroundControl span {
+  display: block;
+  color: #adadb7;
+  font-size: 12px;
+  margin-top: 3px;
+  font-weight: 400;
+}

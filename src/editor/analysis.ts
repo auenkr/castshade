@@ -1,12 +1,19 @@
+import { borderMask } from "./background";
 import SubjectWorker from "./subject.worker?worker&inline";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
 export type Artwork = HTMLCanvasElement | HTMLImageElement;
 export type Mode = "tones" | "subject";
-export type Settings = { mode: Mode; threshold: number; inverse: boolean };
+export type Settings = {
+  removeBackground?: boolean;
+  mode: Mode;
+  threshold: number;
+  inverse: boolean;
+};
 export type Prepared = {
   original: Artwork;
   subject?: HTMLCanvasElement;
+  cutout?: { image: HTMLCanvasElement; silhouette: HTMLCanvasElement };
   suggested: Settings;
   tones: Settings;
   transparent: boolean;
@@ -117,6 +124,29 @@ export function suggest(pixels: Uint8ClampedArray) {
   const photo = hist.filter((n) => n > 8).length > 45;
   return { transparent, tones, photo };
 }
+function silhouette(image: HTMLCanvasElement) {
+  const canvas = surface(image.width, image.height);
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(image, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, image.width, image.height);
+  return canvas;
+}
+function makeCutout(original: HTMLCanvasElement, alpha: Uint8ClampedArray) {
+  const mask = surface(size, size);
+  const ctx = mask.getContext("2d")!;
+  const data = ctx.createImageData(size, size);
+  for (let i = 0; i < alpha.length; i++) data.data[4 * i + 3] = alpha[i];
+  ctx.putImageData(data, 0, 0);
+  const image = surface(original.width, original.height);
+  const dest = image.getContext("2d")!;
+  dest.drawImage(original, 0, 0);
+  dest.globalCompositeOperation = "destination-in";
+  dest.drawImage(mask, 0, 0, image.width, image.height);
+  return { image, silhouette: silhouette(image) };
+}
+
 export async function prepare(
   im: HTMLImageElement,
   onEstimate: (image: Artwork, settings: Settings) => void,
@@ -135,39 +165,44 @@ export async function prepare(
   const pixels = ctx.getImageData(0, 0, size, size).data;
   const { tones, transparent, photo } = suggest(pixels);
   let subject: HTMLCanvasElement | undefined;
+  let cutout: Prepared["cutout"];
   if (transparent) {
-    subject = surface(original.width, original.height);
-    const mask = subject.getContext("2d")!;
-    mask.drawImage(original, 0, 0);
-    // Keep the source alpha through resampling. Turning antialiased edge
-    // pixels opaque would create a false outline on inversion.
-    mask.globalCompositeOperation = "source-in";
-    mask.fillStyle = "black";
-    mask.fillRect(0, 0, original.width, original.height);
-  } else if (photo) {
-    onEstimate(original, tones);
-    const scores = await detect(pixels);
-    if (scores) {
-      const data = ctx.createImageData(size, size);
-      for (let i = 0; i < scores.length; i++) {
-        data.data[4 * i] =
-          data.data[4 * i + 1] =
-          data.data[4 * i + 2] =
-            scores[i];
-        data.data[4 * i + 3] = 255;
+    subject = silhouette(original);
+  } else {
+    const flat = borderMask(pixels, size);
+    if (flat) cutout = makeCutout(original, flat);
+    if (photo || flat === undefined) {
+      onEstimate(original, tones);
+      const scores = await detect(pixels);
+      if (scores) {
+        if (!cutout)
+          cutout = makeCutout(
+            original,
+            scores.map((v) => 255 - v),
+          );
+        const data = ctx.createImageData(size, size);
+        for (let i = 0; i < scores.length; i++) {
+          data.data[4 * i] =
+            data.data[4 * i + 1] =
+            data.data[4 * i + 2] =
+              scores[i];
+          data.data[4 * i + 3] = 255;
+        }
+        ctx.putImageData(data, 0, 0);
+        subject = surface(original.width, original.height);
+        subject
+          .getContext("2d")!
+          .drawImage(small, 0, 0, subject.width, subject.height);
       }
-      ctx.putImageData(data, 0, 0);
-      subject = surface(original.width, original.height);
-      subject
-        .getContext("2d")!
-        .drawImage(small, 0, 0, subject.width, subject.height);
     }
   }
   const suggested: Settings = subject
     ? { mode: "subject", threshold: 50, inverse: false }
     : tones;
-  return { original, subject, suggested, tones, transparent };
+  return { original, subject, suggested, tones, transparent, cutout };
 }
 export function sourceFor(p: Prepared, settings: Settings) {
+  if (settings.removeBackground && p.cutout)
+    return settings.mode === "subject" ? p.cutout.silhouette : p.cutout.image;
   return settings.mode === "subject" && p.subject ? p.subject : p.original;
 }

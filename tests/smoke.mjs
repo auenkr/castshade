@@ -221,6 +221,26 @@ try {
     .waitFor();
   assert.ok(await generate.isEnabled());
   assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  const removeBackground = p.getByRole("switch", { name: "Remove background" });
+  const sourceAlpha = () =>
+    p.locator(".cropStage canvas").evaluate((c) => {
+      const ctx = c.getContext("2d");
+      return [0.2, 0.5].map(
+        (x) => ctx.getImageData(c.width * x, c.height / 2, 1, 1).data[3],
+      );
+    });
+  assert.deepEqual(await sourceAlpha(), [255, 255]);
+  await removeBackground.click();
+  await p.locator(".cropStage.transparent").waitFor();
+  await p.locator(".cropNote").filter({ hasText: "support bridge" }).waitFor();
+  const [background, foreground] = await sourceAlpha();
+  assert.ok(
+    background < 30 && foreground > 225,
+    "AI cutout should isolate the pasted subject",
+  );
+  await removeBackground.click();
+  await p.locator(".cropStage.transparent").waitFor({ state: "detached" });
+  assert.deepEqual(await sourceAlpha(), [255, 255]);
   await p.screenshot({ path: join(dir, "paste.png") });
   await p.getByRole("button", { name: "Contrast", exact: true }).click();
   assert.equal(
@@ -280,6 +300,7 @@ try {
   await upload.setInputFiles(fixture);
   await generate.waitFor();
   await p.getByRole("button", { name: "Silhouette" }).waitFor();
+  assert.ok(await removeBackground.isDisabled());
   await p
     .locator(".cropDialog .cropNote")
     .filter({ hasText: "support bridge" })
@@ -437,6 +458,29 @@ try {
   });
   await p.locator(".cropDialog [role=alert]").waitFor();
   assert.equal(await generate.isEnabled(), false);
+  assert.ok(await removeBackground.isDisabled());
+  await p.getByRole("button", { name: "Cancel", exact: true }).click();
+  await p.getByTitle("Reset settings").click();
+  await verified.waitFor();
+  await upload.setInputFiles({
+    ...fixture,
+    name: "logo.svg",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#ffc330"/><circle cx="50" cy="50" r="30" fill="#371125"/></svg>',
+    ),
+  });
+  await removeBackground.click();
+  await p.locator(".cropStage.transparent").waitFor();
+  assert.deepEqual(await sourceAlpha(), [0, 255]);
+  await generate.click();
+  await verified.waitFor();
+  assert.equal(await p.locator(".source b").innerText(), "logo.svg");
+  await p.getByText("Edit crop").click();
+  await p.locator(".cropStage.transparent").waitFor();
+  assert.equal(await removeBackground.getAttribute("aria-checked"), "true");
+  assert.deepEqual(await sourceAlpha(), [0, 255]);
+  await removeBackground.click();
+  assert.deepEqual(await sourceAlpha(), [255, 255]);
   assert.deepEqual(errors, []);
   console.log("Offline production workflow passed. Artifacts in", dir);
 } finally {

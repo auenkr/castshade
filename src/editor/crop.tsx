@@ -23,6 +23,13 @@ import { N, outer, isDark } from "./geometry";
 import { wallRGB, spread } from "./lighting";
 import { excludedWidth } from "./simulator";
 
+const cutoutSettings: Settings = {
+  mode: "subject",
+  threshold: 50,
+  inverse: false,
+  removeBackground: true,
+};
+
 export type Source = { url: string; name: string };
 export type Crop = { x: number; y: number; size: number };
 export const initialCrop = { x: 0, y: 0, size: 80 };
@@ -111,6 +118,10 @@ export function CropDialog({
     current ?? { mode: "tones", threshold: 50, inverse: false },
   );
   const [early, setEarly] = useState<{ image: Artwork; settings: Settings }>();
+  const originalSettings = useRef<Settings | undefined>(
+    current?.removeBackground ? undefined : current,
+  );
+  const removed = !!settings.removeBackground;
   const [problem, fail] = useState("");
   const [busy, working] = useState(true);
   const [bridges, report] = useState<number>();
@@ -174,7 +185,11 @@ export function CropDialog({
   }, [art, early, crop, settings, diameter]);
   useEffect(() => {
     if (!art) return;
-    drawCrop(canvas.current!, art.original, crop);
+    drawCrop(
+      canvas.current!,
+      removed && art.cutout ? art.cutout.image : art.original,
+      crop,
+    );
     working(true);
     fail("");
     let worker: Worker | undefined;
@@ -230,6 +245,14 @@ export function CropDialog({
       worker?.terminate();
     };
   }, [art, crop, settings, diameter]);
+  function removalHint() {
+    if (!art) return problem ? "Image unavailable" : "Analyzing image…";
+    if (art.transparent) return "This image already has transparency.";
+    if (!art.cutout) return "No clear background detected.";
+    return removed
+      ? "The checkerboard shows transparent areas."
+      : "Isolate the subject on this device.";
+  }
   const clamp = (x: number) => Math.max(-0.5, Math.min(0.5, x));
   function move(x: number, y: number) {
     set((c) => ({ ...c, x: clamp(x), y: clamp(y) }));
@@ -259,7 +282,11 @@ export function CropDialog({
             </span>
           </div>
           <div
-            className="cropStage"
+            className={
+              removed || art?.transparent
+                ? "cropStage transparent"
+                : "cropStage"
+            }
             tabIndex={0}
             aria-label="Position image using arrow keys or drag"
             style={
@@ -332,6 +359,26 @@ export function CropDialog({
           </div>
         </div>
       </div>
+      <div className="row backgroundControl">
+        <label htmlFor="remove-background">
+          Remove background
+          <span>{removalHint()}</span>
+        </label>
+        <Switch
+          id="remove-background"
+          aria-label="Remove background"
+          checked={removed}
+          disabled={!art?.cutout}
+          onCheckedChange={(enabled) => {
+            if (!art?.cutout) return;
+            tryAlternative.current = false;
+            if (enabled) {
+              originalSettings.current = settings;
+              adjust(cutoutSettings);
+            } else adjust(originalSettings.current ?? art.suggested);
+          }}
+        />
+      </div>
       <div className="cropDetails">
         <div className="cropAdjust">
           <div className="row">
@@ -353,7 +400,7 @@ export function CropDialog({
               help={thresholdHelp(
                 settings.mode,
                 settings.inverse,
-                art?.transparent,
+                removed || art?.transparent,
               )}
             />
             <output>{settings.threshold}%</output>
@@ -368,18 +415,20 @@ export function CropDialog({
         </div>
         <div className="row">
           <div className="modes">
-            {art?.subject && (
+            {art && (art.subject || removed) && (
               <button
                 aria-pressed={settings.mode === "subject"}
-                onClick={() => adjust(art.suggested)}
+                onClick={() => adjust(removed ? cutoutSettings : art.suggested)}
               >
-                {art.transparent ? "Silhouette" : "Subject"}
+                {removed || art.transparent ? "Silhouette" : "Subject"}
               </button>
             )}
             <button
               aria-pressed={settings.mode === "tones"}
               disabled={!art}
-              onClick={() => art && adjust(art.tones)}
+              onClick={() =>
+                art && adjust({ ...art.tones, removeBackground: removed })
+              }
             >
               Contrast
             </button>
@@ -388,7 +437,7 @@ export function CropDialog({
             className="flex items-center gap-1"
             onClick={() => {
               set(initialCrop);
-              if (art) adjust(art.suggested);
+              if (art) adjust(removed ? cutoutSettings : art.suggested);
             }}
           >
             <RotateCcw />
