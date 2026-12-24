@@ -13,12 +13,13 @@
 <text class="dim" x="173" y="70" text-anchor="middle">60</text>
 <text class="dim" text-anchor="middle" transform="translate(28 211) rotate(-90)">60</text>
 <path d="M81 211H265M173 115V307" stroke="#91adbd" stroke-dasharray="4 5"/>
-<rect x="73.46" y="111.46" width="199.08" height="199.08" stroke="#7699aa" stroke-width="5.76" fill="none"/>
+<rect x="80.66" y="118.66" width="184.68" height="184.68" stroke="#7699aa" stroke-width="16.2" fill="none"/>
+<path d="M115.4 110.6v16M230.6 110.6v16M115.4 295.4v16M230.6 295.4v16M72.6 153.4h16M72.6 268.6h16M257.4 153.4h16M257.4 268.6h16" stroke="#fff" stroke-width="5"/>
 <g fill="white" stroke="#345a6d" stroke-width="1.6">
 <path id="slot" d="M107.12 211a8.28 8.28 0 0 1 16.56 0v20.83a17.28 17.28 0 1 1 -16.56 0Z"/>
 <use href="#slot" x="115.2"/>
 </g>
-<text x="173" y="294" text-anchor="middle" class="fine">3 mm raised rim</text>
+<text x="173" y="287" text-anchor="middle" class="fine">8 mm ring · M2 screws</text>
 <path class="ext" d="M115.4 199V148M230.6 199V148"/>
 <path class="line" d="M115.4 155H230.6"/>
 <text x="173" y="144" text-anchor="middle" class="dim">32</text>
@@ -32,26 +33,26 @@
 <rect x="361" y="121" width="304.2" height="180" fill="#fff9e9"/>
 <g class="body">
 <rect x="361" y="121" width="7.2" height="180"/>
-<path d="M368.2 125.65h9v4.8h-9ZM368.2 296.35h9v-4.8h-9Z" fill="#7699aa"/>
-<path d="M368.2 121H658V124.6H368.2ZM368.2 301H658V297.4H368.2Z"/>
-<path d="M661.6 121H665.2V301H658V214H661.6Z"/>
-<path d="M636.25 199H658V203.5H636.25ZM636.25 218.5H658V223H636.25Z"/>
+<path d="M368.2 127.3h24v13.5h-24ZM368.2 294.7h24v-13.5h-24Z" fill="#7699aa"/>
+<path d="M368.5 121H657.7V127H368.5ZM368.5 301H657.7V295H368.5Z"/>
+<path d="M658 121H665.2V301H658V294.7H634V281.2H658V223H636.25V218.5H658V203.5H636.25V199H658V140.8H634V127.3H658Z"/>
 </g>
+<path d="M376.3 121V139M644.5 121V139M376.3 301V283M644.5 301V283" stroke="#a5432f" stroke-width="4"/>
 <path d="M636.25 211H659.8V108" stroke="#936430" fill="none" stroke-width="1.8"/>
 <rect x="633.25" y="196" width="3" height="30" fill="#237968"/>
 <rect x="631" y="209.8" width="2.25" height="2.4" fill="#ffac32"/>
-<path d="M631 211L436 124M631 211L436 297M631 211L608 124M631 211L608 297" stroke="#efa827" stroke-width="1.2" stroke-dasharray="5 4"/>
+<path d="M631 211L402 127M631 211L402 295M631 211L612 127M631 211L612 295" stroke="#efa827" stroke-width="1.2" stroke-dasharray="5 4"/>
 <path class="ext" d="M361 92V65M665.2 98V65"/>
 <path class="line" d="M361 76H665.2"/>
 <text class="dim" text-anchor="middle" x="513" y="70">101.4 overall</text>
 <text x="646" y="109" text-anchor="end">Wire exit</text>
 <path class="ext" d="M616 174H647V199M616 211H631M616 250H635V226"/>
-<g text-anchor="end" class="fine"><text x="610" y="178">Ø8 × 7.25 tube · Ø5 bore</text>
+<g text-anchor="end" class="fine"><text x="610" y="178">Ø8 × 7.25 post · Ø5 bore</text>
 <text x="610" y="215">Wall-facing 0603 LED</text>
 <text x="610" y="254">Ø10 × 1 carrier PCB</text></g>
 <path class="ext" d="M631 226V363M361 332V363"/>
 <path class="line" d="M361 353H631"/>
 <text class="dim" x="496" y="345" text-anchor="middle">90 to LED lens</text>
 <path d="M23 385H697" stroke="#c3d4df"/>
-<text x="360" y="410" text-anchor="middle" class="note">Wall plate 2.4  +  patterned sides 96.6  +  front cover 2.4  =  101.4 mm</text>
+<text x="360" y="410" text-anchor="middle" class="note">Wall plate 2.4 + span for sides 96.6 + front cover 2.4 = 101.4 mm · Sides 2 thick, 4 × M2 × 6 each</text>
 </svg>

@@ -1,9 +1,9 @@
-import { mount, mountingTemplate, wallPlate } from "./wallPlate.ts";
+import { frontCover, wallPlate } from "./frame.ts";
+import { mount, mountingTemplate } from "./wallPlate.ts";
 import { ledSpec, stackDepth } from "./led.ts";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { zipSync, strToU8 } from "fflate";
 import {
   axes,
@@ -64,103 +64,19 @@ export function validateMesh(g: T.BufferGeometry) {
     if (!edges.has((key % pos.count) * pos.count + Math.floor(key / pos.count)))
       throw Error("Unclosed surface");
 }
-function wireTube(height: number) {
-  const shape = new T.Shape();
-  shape.absarc(0, 0, 4, 0, Math.PI * 2, false);
-  const bore = new T.Path();
-  bore.absarc(0, 0, 2.5, 0, Math.PI * 2, true);
-  shape.holes.push(bore);
-  const g = new T.ExtrudeGeometry(shape, {
-    depth: lid(height) - height - stackDepth,
-    bevelEnabled: false,
-    curveSegments: 32,
-  });
-  g.deleteAttribute("normal");
-  g.deleteAttribute("uv");
-  return mergeVertices(g);
-}
-// Print outside face down. A blind groove on the inside carries the pair
-// from the center bore to the top edge without cutting the outside skin.
-function frontCover() {
-  const w = ledSpec.channelWidth / 2,
-    z = plate - ledSpec.channelDepth;
-  const corners = (r: number, bottom: number, top: number, h: number) => [
-    -r,
-    bottom,
-    h,
-    r,
-    bottom,
-    h,
-    r,
-    top,
-    h,
-    -r,
-    top,
-    h,
-  ];
-  const groove = (h: number) => [
-    w,
-    outer,
-    h,
-    -w,
-    outer,
-    h,
-    w,
-    -w,
-    h,
-    -w,
-    -w,
-    h,
-  ];
-  const g = new T.BufferGeometry();
-  g.setAttribute(
-    "position",
-    new T.Float32BufferAttribute(
-      [
-        ...corners(outer, -outer, outer, 0),
-        ...corners(outer, -outer, outer, plate),
-        ...groove(plate),
-        ...groove(z),
-      ],
-      3,
-    ),
-  );
-  const faces: number[] = [];
-  function quad(a: number, b: number, c: number, d: number) {
-    faces.push(a, b, c, a, c, d);
-  }
-  quad(3, 2, 1, 0);
-  quad(0, 1, 5, 4);
-  quad(1, 2, 6, 5);
-  quad(3, 0, 4, 7);
-  // Upper edge, split around the cable exit.
-  quad(3, 7, 9, 13);
-  quad(2, 12, 8, 6);
-  quad(2, 3, 13, 12);
-  quad(4, 5, 10, 11);
-  quad(5, 6, 8, 10);
-  quad(4, 11, 9, 7);
-  quad(10, 8, 12, 14);
-  quad(11, 10, 14, 15);
-  quad(9, 11, 15, 13);
-  quad(14, 12, 13, 15);
-  g.setIndex(faces);
-  return g;
-}
+export const partNames = ["Wall plate", "Front cover", ...names];
 export function parts(d: Design) {
-  const items = [
-    wallPlate(),
-    wireTube(d.height),
-    frontCover(),
+  return [
+    wallPlate,
+    frontCover,
     ...d.panels.map((p) => {
       const { points, faces } = panelMesh(p, d.height);
-      const g = new T.BufferGeometry();
-      g.setAttribute("position", new T.Float32BufferAttribute(points, 3));
-      g.setIndex(faces);
-      return g;
+      return { position: points, index: faces };
     }),
-  ];
-  return items.map((g, i) => {
+  ].map(({ position, index }, i) => {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+    g.setIndex(index);
     validateMesh(g);
     return makeMesh(g, i);
   });
@@ -169,11 +85,11 @@ function makeMesh(g: T.BufferGeometry, i: number) {
   const obj = new T.Mesh(
     g,
     new T.MeshStandardMaterial({
-      color: [0x757980, 0xffb75e, 0xddd9d1][i] ?? 0xb2b4b8,
+      color: [0x757980, 0xddd9d1][i] ?? 0xb2b4b8,
       flatShading: true,
     }),
   );
-  obj.name = ["Wall plate", "Wire tube", "Front cover", ...names][i];
+  obj.name = partNames[i];
   return obj;
 }
 export type PackedMesh = {
@@ -192,18 +108,27 @@ export function boxDimensions(height: number) {
   return `${2 * outer} × ${2 * outer} × ${(lid(height) + plate).toFixed(1)} mm`;
 }
 
-export function guide(height: number, diameter: number) {
+// `order` holds the marked number of the side in each position.
+export function guide(
+  height: number,
+  diameter: number,
+  order: number[] = [0, 1, 2, 3],
+) {
   return `Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
-1. Print seven parts in mm as supplied (wall plate rim up, cover groove up) using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin bridges and sloped cuts in your slicer. Keep the four panels labeled as you remove them.
+1. Print six parts in mm as supplied (rims up, sides with the countersinks down) using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin features and sloped cuts in your slicer. The wall plate and front cover fit every design. The four sides fit any design with the same ${height} mm LED distance.
 
-2. Print Wall template.svg at 100% and verify its 20 mm scale. Test the wall plate before assembly. Use two level pan-head screws ${mountSpacing} mm apart with anchors appropriate to the wall and load. Check for hidden utilities before drilling. Use 3.5–4 mm shanks and 7–8.5 mm heads. Start with ${(plate + 0.2).toFixed(1)} mm under each head and adjust for a snug fit. With the rim facing the room, fit the lower Ø${mount.entry} mm openings over the heads and slide down ${mount.travel} mm into the ${mount.slot} mm slots. Verify both heads engage. Lift to remove before bonding.
+2. You need 16 countersunk M2 × 6 mm self-tapping screws for plastic, four per side. No glue holds the box together. Test one screw in a rim first. If it splits the plastic, open the hole to 1.8 mm.
 
-3. Use one ${ledSpec.part} white LED on a separate Ø10 × 1 mm round PCB with rear contacts inside the Ø5 mm bore. Use the manufacturer footprint (two 0.8 × 0.8 mm pads with 0.85 mm gap). Center the LED horizontally, long axis left to right. Solder the LED and leads before mounting. Use an external regulated 20 mA constant-current LED driver with suitable voltage compliance (3.3 V typical, 4 V maximum forward drop at 20 mA). Observe polarity. Never connect directly to 5 V or mains.
+3. Print Wall template.svg at 100% and verify its 20 mm scale. Use two level pan-head screws ${mountSpacing} mm apart with anchors appropriate to the wall and load. Check for hidden utilities before drilling. Use 3.5–4 mm shanks and 7–8.5 mm heads. Start with ${(plate + 0.2).toFixed(1)} mm under each head and adjust for a snug fit. Fit the lower Ø${mount.entry} mm openings over the heads and slide down ${mount.travel} mm into the ${mount.slot} mm slots.
 
-Glue the PCB back to one end of the Ø8 × ${(lid(height) - height - stackDepth).toFixed(2)} mm tube. Feed two fine insulated leads (each ≤0.6 mm OD) through the bore. Lay them in the 2 × 1.2 mm inner cover groove, exiting at the top edge. Center the tube over the groove start and bond it to the inside of the cover. The LED lens must face the wall, ${height} mm from it. Check the spacing before bonding and keep glue off the lens. Provide strain relief and seal the cable exit against light leaks.
+4. Use one ${ledSpec.part} white LED on a separate Ø10 × 1 mm round PCB with rear contacts inside the Ø5 mm bore. Use the manufacturer footprint (two 0.8 × 0.8 mm pads with 0.85 mm gap). Center the LED horizontally, long axis left to right. Solder the LED and leads before mounting. Use an external regulated 20 mA constant-current LED driver with suitable voltage compliance (3.3 V typical, 4 V maximum forward drop at 20 mA). Observe polarity. Never connect directly to 5 V or mains.
 
-4. Looking at the wall, fit Top, Right, Bottom and Left clockwise. The print-bed face goes outside. Fit the narrow solid band at print Y = 0 around the ${mount.rimHeight} mm raised rim, with the wide keyhole openings at the bottom. Seat all four edges flat on the plate. Bond them after the dry fit. The wide solid band meets the front cover. Dry-fit the 45° corners, tape and test coverage and temperature in the dark, then bond the edges. Secure the opaque cover after checking alignment. Avoid adhesive in the openings. After the adhesive cures, hang the box and check both screws are seated. Leave cable slack for removal.`;
+Feed two fine insulated leads (each ≤0.6 mm OD) through the ${(lid(height) - height - stackDepth).toFixed(2)} mm post on the front cover, then along the 2 × 1.2 mm groove and under the rim to the top edge. Glue only the PCB to the post. The LED lens must face the wall, ${height} mm from it. Keep glue off the lens and provide strain relief.
+
+5. Dots on the inside of each side give its number. Looking at the wall, fit ${names.map((name, i) => `${name}: side ${order[i] + 1}`).join(", ")}. The countersinks face out and the two holes nearer an edge go against the wall plate. Hold each side against both rims and start all four screws before tightening them. Tighten until snug. Overtightening strips the plastic.
+
+6. To change the shadow, remove four screws, swap or replace that side and refit the screws. The other sides stay in place. Sides made for a different LED distance do not fit.`;
 }
 export function archive(items: ReturnType<typeof parts>, instructions: string) {
   const files: Record<string, Uint8Array> = {
@@ -240,15 +165,13 @@ export function assembly(
   return items.map((item, i) => {
     const obj = item.clone();
     if (i === 0) obj.position.z = -gap;
-    if (i === 1)
-      obj.position.set(split ? 103 : 0, 0, height + stackDepth + gap);
-    if (i === 2) {
+    if (i === 1) {
       obj.rotation.y = Math.PI;
       obj.position.z = lid(height) + plate + gap;
       obj.position.x = split ? 103 : 0;
     }
-    if (i >= 3) {
-      const [nx, ny] = axes[i - 3];
+    if (i >= 2) {
+      const [nx, ny] = axes[i - 2];
       obj.setRotationFromMatrix(
         new T.Matrix4().makeBasis(
           new T.Vector3(ny, -nx, 0),
@@ -362,7 +285,7 @@ export function render(
   light.position.set(4, 9, 6);
   scene.add(light, new T.HemisphereLight(0xffffff, 0x807870, 1.65));
   const built = assembly(items, height, split);
-  scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 4));
+  scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 3));
   const electronics = ledAssembly(height, ledColor);
   electronics.position.set(split ? 103 : 0, 0, split ? 22 : 0);
   scene.add(electronics);

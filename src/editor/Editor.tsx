@@ -1,4 +1,13 @@
 import { maxLedHeight } from "./autoHeight";
+import {
+  arrange,
+  binarize,
+  isOriginal,
+  originalSides,
+  rotate,
+  swapSides,
+  type Sides,
+} from "./sides";
 import { SettingLabel, thresholdHelp, type Setting } from "./SettingLabel";
 import {
   useLayoutEffect,
@@ -34,6 +43,7 @@ import { Slider } from "../components/ui/slider";
 import { Switch } from "../components/ui/switch";
 import {
   warmup,
+  prepare,
   sourceFor,
   type Prepared,
   type Artwork,
@@ -44,6 +54,7 @@ import { HD, excludedWidth } from "./simulator";
 import { colors, gradient, exportPNG } from "./projection";
 import {
   N,
+  names,
   outer,
   lid,
   plate,
@@ -105,7 +116,7 @@ function Range({
 }
 const samples = {
   throne: { url: "./throne.svg", name: "Throne.svg" },
-  default: { url: "./hanuman.png", name: "Hanuman.png" },
+  default: { url: "./zoro.svg", name: "Zoro.svg" },
 };
 type Selection = {
   file: Source;
@@ -117,6 +128,8 @@ type Selection = {
   inverse: boolean;
   crop: Crop;
   diameter: number;
+  sides: Sides;
+  height?: number; // held while swapping so that printed sides still fit
 };
 type Verified = {
   height: number;
@@ -136,10 +149,20 @@ export function Editor({ throne }: { throne: boolean }) {
     inverse: false,
     crop: throne ? { x: -0.028, y: -0.021, size: 89 } : initialCrop,
     diameter: defaultDiameterCM,
+    sides: originalSides,
   });
   const [verified, commit] = useState<Verified>();
-  const { file, image, prepared, mode, crop, threshold, inverse, diameter } =
-    choice;
+  const {
+    file,
+    image,
+    prepared,
+    mode,
+    crop,
+    threshold,
+    inverse,
+    diameter,
+    sides,
+  } = choice;
   const result = verified?.items;
   const shownDiameter = verified?.selection.diameter ?? diameter;
   const shownHeight = verified?.height ?? maxLedHeight;
@@ -161,7 +184,74 @@ export function Editor({ throne }: { throne: boolean }) {
   function propose(changes: Partial<Selection>) {
     E("");
     setPreviewHeight(undefined);
-    choose((previous) => ({ ...previous, ...changes }));
+    choose((previous) => ({
+      ...previous,
+      height: undefined,
+      ...changes,
+    }));
+  }
+  const customSides = !isOriginal(sides);
+  const heldHeight = choice.height ?? (checking ? undefined : verified?.height);
+  function changeSides(next: Sides) {
+    propose({ sides: next, height: heldHeight });
+  }
+  const sideInput = useRef<HTMLInputElement>(null);
+  const sideTarget = useRef(0);
+  const [preparingSide, prepareSide] = useState(false);
+  const [sideNote, noteSide] = useState("");
+  const latest = useRef(choice);
+  latest.current = choice;
+  async function replaceSide(f?: File) {
+    const position = sideTarget.current,
+      before = choice;
+    if (!f) return;
+    if (!f.type.startsWith("image/") || !f.size || f.size > 32 * 1024 * 1024) {
+      noteSide("Choose a browser-readable image up to 32 MB.");
+      return;
+    }
+    prepareSide(true);
+    noteSide("Preparing side image…");
+    const url = URL.createObjectURL(f);
+    try {
+      const im = new Image();
+      im.src = url;
+      await im.decode();
+      const art = await prepare(im, () => {});
+      // Drop the result if the design changed while the image was processed.
+      if (latest.current !== before) {
+        noteSide("The design changed. Choose the side image again.");
+        return;
+      }
+      const c = document.createElement("canvas");
+      c.width = c.height = N;
+      const mask = binarize(
+        drawCrop(c, sourceFor(art, art.suggested), initialCrop).getImageData(
+          0,
+          0,
+          N,
+          N,
+        ).data,
+        art.suggested.threshold * 2.55,
+        art.suggested.inverse,
+      );
+      const id = sides.order[position];
+      const next = sides.art.slice();
+      next[id] = { name: f.name, pixels: rotate(mask, id - position) };
+      changeSides({ ...sides, art: next });
+      noteSide("");
+    } catch {
+      noteSide("Cannot read that image.");
+    } finally {
+      prepareSide(false);
+      URL.revokeObjectURL(url);
+    }
+  }
+  // One mask drives both the draft and the generator.
+  function arranged() {
+    const c = document.createElement("canvas");
+    c.width = c.height = N;
+    const pixels = drawCrop(c, image!, crop).getImageData(0, 0, N, N).data;
+    return arrange(binarize(pixels, threshold * 2.55, inverse), sides);
   }
   const draft = useRef<HTMLCanvasElement>(null);
   const estimating = checking && !!image;
@@ -173,6 +263,7 @@ export function Editor({ throne }: { throne: boolean }) {
     propose({
       threshold: 50,
       crop: initialCrop,
+      sides: originalSides,
       inverse: false,
       diameter: defaultDiameterCM,
     });
@@ -252,7 +343,24 @@ export function Editor({ throne }: { throne: boolean }) {
     activeFiles.current = next;
   }, [file, verified, pending]);
   useLayoutEffect(() => {
-    if (estimating && image) {
+    if (estimating && image && customSides) {
+      const c = document.createElement("canvas");
+      c.width = c.height = N;
+      c.getContext("2d")!.putImageData(
+        new ImageData(arranged().target, N, N),
+        0,
+        0,
+      );
+      drawEstimate(
+        draft.current!,
+        c,
+        { x: 0, y: 0, size: 100 },
+        50,
+        false,
+        heightMM,
+        diameter * 10,
+      );
+    } else if (estimating && image) {
       drawEstimate(
         draft.current!,
         image,
@@ -278,9 +386,7 @@ export function Editor({ throne }: { throne: boolean }) {
     }
     const timer = setTimeout(() => {
       try {
-        const c = document.createElement("canvas");
-        c.width = c.height = N;
-        const pixels = drawCrop(c, image, crop).getImageData(0, 0, N, N).data;
+        const { target, sides: panels } = arranged();
         worker = new Generator();
         worker.onerror = () =>
           reject("Could not check this change. Try a simpler crop.");
@@ -318,15 +424,14 @@ export function Editor({ throne }: { throne: boolean }) {
             reject(projectionIssue(e));
           }
         };
-        worker.postMessage(
-          {
-            pixels,
-            threshold: threshold * 2.55,
-            invert: inverse,
-            diameter: diameter * 10,
-          },
-          [pixels.buffer],
-        );
+        worker.postMessage({
+          pixels: target,
+          threshold: 128,
+          invert: false,
+          diameter: diameter * 10,
+          sides: panels,
+          height: choice.height,
+        });
       } catch (e) {
         reject(projectionIssue(e));
       }
@@ -369,7 +474,11 @@ export function Editor({ throne }: { throne: boolean }) {
     return () => window.removeEventListener("keydown", key);
   }, [pending]);
   const limits = verified?.limits ?? { minHeight: 60, minDiameter: 32 };
-  const instructions = guide(shownHeight, shownDiameter * 10);
+  const instructions = guide(
+    shownHeight,
+    shownDiameter * 10,
+    verified?.selection.sides.order,
+  );
   return (
     <div
       className="app"
@@ -501,6 +610,74 @@ export function Editor({ throne }: { throne: boolean }) {
                 onCheckedChange={(inverse) => propose({ inverse })}
               />
             </div>
+          </section>
+          <section>
+            <h2>
+              <Layers />
+              Box sides
+              {customSides && (
+                <button
+                  className="ml-auto"
+                  title="Restore original sides"
+                  onClick={() => changeSides(originalSides)}
+                >
+                  <RotateCcw />
+                </button>
+              )}
+            </h2>
+            <div className="sides">
+              {names.map((name, position) => {
+                const id = sides.order[position];
+                return (
+                  <div className="row" key={name}>
+                    <label htmlFor={"side-" + position}>{name}</label>
+                    <select
+                      id={"side-" + position}
+                      disabled={!heldHeight}
+                      value={id}
+                      onChange={(e) =>
+                        changeSides(
+                          swapSides(sides, position, Number(e.target.value)),
+                        )
+                      }
+                    >
+                      {names.map((_, i) => (
+                        <option key={i} value={i}>
+                          Side {i + 1}
+                          {sides.art[i] ? " · " + sides.art[i].name : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      disabled={!heldHeight || preparingSide}
+                      aria-label={`Change image on ${name.toLowerCase()} side`}
+                      title="Use another image on this side"
+                      onClick={() => {
+                        sideTarget.current = position;
+                        sideInput.current?.click();
+                      }}
+                    >
+                      <Upload />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <input
+              ref={sideInput}
+              type="file"
+              hidden
+              accept="image/*"
+              aria-label="Side image"
+              onChange={(e) => {
+                replaceSide(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <p className="settingHelp" role="status">
+              {sideNote ||
+                "Swap two sides or put another image on one. Only the part of the image facing that side is used. The other printed sides still fit."}
+            </p>
           </section>
           <section>
             <h2>
@@ -726,6 +903,7 @@ export function Editor({ throne }: { throne: boolean }) {
               : undefined
           }
           initial={pending === file ? crop : initialCrop}
+          customSides={pending === file && customSides}
           diameter={diameter}
           initialHeight={heightMM}
           onCancel={cancelCrop}
@@ -736,6 +914,7 @@ export function Editor({ throne }: { throne: boolean }) {
               prepared: art,
               file: pending,
               image: sourceFor(art, settings),
+              sides: pending === file ? sides : originalSides,
               crop: selected,
             });
             select(undefined);

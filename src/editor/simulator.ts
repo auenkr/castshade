@@ -1,7 +1,7 @@
 import { Vector3, type Mesh } from "three";
 import { N, R, start } from "./geometry.ts";
 
-// The square glue band at the wall end blocks a little more than the lid.
+// The ring at the wall end blocks a little more than the lid.
 export const excludedWidth = (height: number) =>
   (2 * R * height) / (height - start);
 

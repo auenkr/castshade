@@ -1,16 +1,29 @@
 import triangulate from "cdt2d";
 import { ShapeUtils, Vector2 } from "three";
 // Millimeters. The mounting wall is z=0. Side indices run clockwise from top.
-export const R = 28.8,
-  thickness = 1.2,
+export const R = 28,
+  thickness = 2,
   outer = R + thickness,
   plate = 2.4,
-  start = 7.5,
+  start = 13.5,
   cols = 120,
   defaultDiameterCM = 75,
   maxDiameterCM = 90,
   mountSpacing = 32,
   N = 800;
+// Screwed joints shared by the sides, wall plate and front cover.
+export const joint = {
+  clearance: 0.1, // per face at the miters, both ends and the rims
+  rimHeight: 8,
+  rimWidth: 4.5,
+  screwX: 16,
+  rear: 2.7, // screw axis from the wall plate and from the front cover
+  front: 4.5,
+  pilot: 0.85,
+  hole: 1.15,
+  head: 2.1,
+  sink: 0.95,
+} as const;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [
   [0, 1],
@@ -21,13 +34,15 @@ export const axes = [
 export type Panel = {
   cells: Uint8Array;
   stops: number[];
-  side: number;
+  side: number; // number marked on the part, not where it is installed
   bridges: number;
 };
+// Artwork for the panel in each position when sides are swapped or replaced.
+export type Side = { id: number; pixels: Uint8ClampedArray };
 export type Design = { height: number; diameter: number; panels: Panel[] };
 export const lid = (height: number) => height + 9;
 
-// Keep the two glue bands and join islands on each individual flat print.
+// Keep the two screw bands and join islands on each individual flat print.
 // No mandatory corner rails, which would draw an X across the image.
 export function connect(cells: Uint8Array) {
   let bridges = 0;
@@ -90,6 +105,66 @@ export function connect(cells: Uint8Array) {
   }
 }
 
+// Cells across each brace and the least sideways travel between its ends.
+export const brace = { width: 3, lean: 40 } as const;
+
+// Two straight braces that lean in opposite directions stop the open sides
+// racking like a parallelogram. Try every line between the two end bands and
+// keep the pair that covers the least lit wall. Dark artwork costs nothing.
+export function reinforce(cells: Uint8Array, stops: number[], height: number) {
+  const rows = cells.length / cols - 2;
+  const w: number = brace.width,
+    last = cols - w;
+  // Light lost when a brace starts at column x in each row.
+  const cost = new Float64Array(rows * (last + 1));
+  for (let y = 0; y < rows; y++) {
+    let sum = 0;
+    for (let x = 0; x < cols; x++) {
+      const area = (i: number) => {
+        if (cells[(y + 1) * cols + i]) return 0;
+        const stop = (stops[i] + stops[i + 1]) / 2;
+        const z = start + ((stop - start) * (y + 0.5)) / rows;
+        // Wall area per unit of panel area, at equal spacing in z.
+        return (stop - start) / (height - z) ** 3;
+      };
+      sum += area(x);
+      if (x >= w) sum -= area(x - w);
+      if (x >= w - 1) cost[y * (last + 1) + x - w + 1] = Math.max(0, sum);
+    }
+  }
+  const column = (from: number, to: number, y: number) =>
+    Math.round(from + ((to - from) * y) / (rows - 1));
+  let added = 0;
+  const chosen = [1, -1].map((side) => {
+    let best = Infinity,
+      ends = [0, 0];
+    for (let from = 0; from <= last; from++)
+      for (let to = 0; to <= last; to++) {
+        if ((to - from) * side < brace.lean) continue;
+        let total = 0;
+        for (let y = 0; y < rows && total < best; y++)
+          total += cost[y * (last + 1) + column(from, to, y)];
+        if (total < best) {
+          best = total;
+          ends = [from, to];
+        }
+      }
+    return ends;
+  });
+  for (const [from, to] of chosen) {
+    let lit = false;
+    for (let y = 0; y < rows; y++) {
+      const i = (y + 1) * cols + column(from, to, y);
+      for (let j = i; j < i + w; j++) {
+        lit ||= !cells[j];
+        cells[j] = 1;
+      }
+    }
+    if (lit) added++;
+  }
+  return added;
+}
+
 export function isDark(
   pixels: Uint8ClampedArray,
   i: number,
@@ -106,6 +181,7 @@ export function design(
   invert: boolean,
   height: number,
   diameter: number,
+  sides?: Side[],
 ): Design {
   if (
     height < 60 ||
@@ -126,6 +202,7 @@ export function design(
     open = 0;
   const panels = axes.map(([nx, ny], side) => {
     const cells = new Uint8Array(cols * (rows + 2)).fill(1);
+    const source = sides?.[side].pixels ?? pixels;
     for (let y = 1; y <= rows; y++) {
       for (let x = 0; x < cols; x++) {
         const z =
@@ -137,14 +214,20 @@ export function design(
 
         const i =
           4 * (Math.floor((0.5 - v) * N) * N + Math.floor((0.5 + u) * N));
-        if (isDark(pixels, i, threshold, invert)) dark++;
+        if (isDark(source, i, threshold, invert)) dark++;
         else {
           open++;
           cells[y * cols + x] = 0;
         }
       }
     }
-    return { cells, stops, side, bridges: connect(cells) };
+    const braces = cells.includes(0) ? reinforce(cells, stops, height) : 0;
+    return {
+      cells,
+      stops,
+      side: sides?.[side].id ?? side,
+      bridges: braces + connect(cells),
+    };
   });
   if (!dark || !open)
     throw Error("No contrast outside the box. Adjust the image or scale.");
@@ -268,56 +351,157 @@ function contours({ cells, stops }: Panel, height: number) {
   return loops.sort((a, b) => ShapeUtils.area(b) - ShapeUtils.area(a));
 }
 
+// A sliver's third corner sits on its longest edge. Flip that edge into the
+// neighboring triangle. Returns false if a sliver borders the outline.
+function removeSlivers(
+  xy: number[][],
+  triangles: number[][],
+  outline: number[][],
+) {
+  const area = (a: number, b: number, c: number) =>
+    (xy[b][0] - xy[a][0]) * (xy[c][1] - xy[a][1]) -
+    (xy[b][1] - xy[a][1]) * (xy[c][0] - xy[a][0]);
+  const flat = 1e-5;
+  const key = (a: number, b: number) => a * xy.length + b;
+  const queue = triangles.flatMap((t, i) =>
+    Math.abs(area(t[0], t[1], t[2])) < flat ? [i] : [],
+  );
+  if (!queue.length) return true;
+  const sign = Math.sign(
+    triangles.reduce((sum, [a, b, c]) => sum + area(a, b, c), 0),
+  );
+  const owner = new Map<number, number>();
+  const claim = (i: number) =>
+    triangles[i].forEach((a, j) =>
+      owner.set(key(a, triangles[i][(j + 1) % 3]), i),
+    );
+  triangles.forEach((_, i) => claim(i));
+  const fixed = new Set(outline.flatMap(([a, b]) => [key(a, b), key(b, a)]));
+  for (let steps = 0; queue.length; steps++) {
+    if (steps > 1000) return false;
+    const i = queue.pop()!;
+    const t = triangles[i];
+    if (sign * area(t[0], t[1], t[2]) >= flat) continue;
+    const length = (j: number) =>
+      Math.hypot(
+        xy[t[j]][0] - xy[t[(j + 1) % 3]][0],
+        xy[t[j]][1] - xy[t[(j + 1) % 3]][1],
+      );
+    const j = [0, 1, 2].reduce((m, k) => (length(k) > length(m) ? k : m));
+    const [a, b, c] = [t[j], t[(j + 1) % 3], t[(j + 2) % 3]];
+    const other = owner.get(key(b, a));
+    if (fixed.has(key(a, b)) || other === undefined) return false;
+    const d = triangles[other].find((v) => v !== a && v !== b)!;
+    // Both new triangles must keep their winding.
+    if (sign * area(a, d, c) <= 0 || sign * area(d, b, c) <= 0) return false;
+    triangles[i] = [a, d, c];
+    triangles[other] = [d, b, c];
+    owner.delete(key(a, b));
+    owner.delete(key(b, a));
+    claim(i);
+    claim(other);
+    queue.push(i, other);
+  }
+  return true;
+}
+// Give each circle its own starting angle. Points on shared rows would leave
+// flat triangles between the holes.
+function circle(x: number, y: number, r: number, n = 32) {
+  const phase = 0.037 + ((x * 0.013 + y * 0.0071) % 0.11);
+  return Array.from({ length: n }, (_, i) => {
+    const a = phase - (2 * Math.PI * i) / n;
+    return new Vector2(x + r * Math.cos(a), y + r * Math.sin(a));
+  });
+}
 // Both skins share the same contour indexing. Scale every aperture about
 // the emitter, keeping the outside surface flush against the print bed.
 export function panelMesh(panel: Panel, height: number) {
   const loops = contours(panel, height);
+  const top = lid(height) - plate;
+  const { clearance, screwX, rear, front, hole, head, sink } = joint;
+  const screws = [-screwX, screwX].flatMap((x) => [
+    [x, rear],
+    [x, top - front],
+  ]);
+  // One to four dots identify the side. The cover hides them in use.
+  const dots = Array.from({ length: panel.side + 1 }, (_, i) => [
+    3 * (i - panel.side / 2),
+    top - front,
+  ]);
   const points: number[] = [],
     faces: number[] = [];
-  const count = loops.reduce((n, l) => n + l.length, 0);
-  for (const inner of [false, true]) {
-    const scale = inner ? 1 : outer / R;
-    const rings = loops.map((loop) =>
-      loop.map((v) => {
-        const y =
-          v.y === plate || v.y === lid(height)
-            ? v.y
-            : height + (v.y - height) * scale;
-        const pt = new Vector2(
-          Math.fround(v.x * scale),
-          Math.fround(y - plate),
-        );
-        points.push(pt.x, pt.y, inner ? thickness : 0);
-        return pt;
-      }),
-    );
-    let index = 0;
-    const edges = rings.flatMap((ring) => {
-      const start = index;
-      return ring.map((_, j) => [index++, start + ((j + 1) % ring.length)]);
+  function add(ring: Vector2[], z: number) {
+    return ring.map((v) => {
+      points.push(Math.fround(v.x), Math.fround(v.y), z);
+      return points.length / 3 - 1;
     });
-    for (const [a, b, c] of triangulate(
-      rings.flat().map((v) => [v.x, v.y]),
-      edges,
-      { exterior: false },
-    )) {
-      if (inner) faces.push(count + a, count + b, count + c);
-      else faces.push(c, b, a);
-    }
   }
-  let base = 0;
-  for (const loop of loops) {
-    for (let i = 0; i < loop.length; i++) {
-      const a = base + i,
-        b = base + ((i + 1) % loop.length);
-      faces.push(a, b, b + count, a, b + count, a + count);
-    }
-    base += loop.length;
+  function walls(low: number[], high: number[]) {
+    low.forEach((a, i) => {
+      const j = (i + 1) % low.length;
+      faces.push(a, low[j], high[j], a, high[j], high[i]);
+    });
   }
+  function surface(rings: number[][], up: boolean) {
+    const ids = rings.flat();
+    let base = 0;
+    const edges = rings.flatMap((ring) => {
+      const first = base;
+      base += ring.length;
+      return ring.map((_, i) => [first + i, first + ((i + 1) % ring.length)]);
+    });
+    const xy = ids.map((i) => [points[3 * i], points[3 * i + 1]]);
+    const cut = (delaunay: boolean) =>
+      triangulate(xy, edges, { exterior: false, delaunay });
+    // Full refinement is about 50 times slower, so repair slivers directly.
+    let triangles = cut(false);
+    if (!removeSlivers(xy, triangles, edges)) triangles = cut(true);
+    for (const [a, b, c] of triangles)
+      faces.push(...(up ? [a, b, c] : [c, b, a]).map((i) => ids[i]));
+  }
+  const [outside, inside] = [outer / R, 1].map((scale) =>
+    loops.map((loop) =>
+      add(
+        loop.map((v) => {
+          const x = v.x * scale;
+          return new Vector2(
+            Math.abs(v.x) === R ? x - Math.sign(x) * clearance : x,
+            v.y === plate
+              ? clearance
+              : v.y === lid(height)
+                ? top - clearance
+                : height + (v.y - height) * scale - plate,
+          );
+        }),
+        scale === 1 ? thickness : 0,
+      ),
+    ),
+  );
+  outside.forEach((ring, i) => walls(ring, inside[i]));
+  for (const [x, y] of screws) {
+    const rings = [
+      add(circle(x, y, head), 0),
+      add(circle(x, y, hole), sink),
+      add(circle(x, y, hole), thickness),
+    ];
+    walls(rings[0], rings[1]);
+    walls(rings[1], rings[2]);
+    outside.push(rings[0]);
+    inside.push(rings[2]);
+  }
+  for (const [x, y] of dots) {
+    const floor = add(circle(x, y, 0.8, 16), thickness - 0.6);
+    const rim = add(circle(x, y, 0.8, 16), thickness);
+    walls(floor, rim);
+    surface([floor.toReversed()], true);
+    inside.push(rim);
+  }
+  surface(outside, false);
+  surface(inside, true);
   return { points, faces };
 }
 
-// Both a dark pixel and a light pixel must reach past the rear glue band.
+// Both a dark pixel and a light pixel must reach past the rear screw band.
 // Use the far edge of each pixel so this fast bound only rules out settings
 // that cannot work. The actual panel and ray checks still decide acceptance.
 export function projectionLimits(

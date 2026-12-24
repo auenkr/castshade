@@ -1,10 +1,9 @@
 import { Mesh } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-import { assembly } from "../src/editor/model.ts";
+import { assembly, partNames } from "../src/editor/model.ts";
 import { gunzipSync } from "node:zlib";
 import { penumbra } from "../src/editor/lighting.ts";
 import { HD, simulate } from "../src/editor/simulator.ts";
-import { names } from "../src/editor/geometry.ts";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { preview } from "vite";
@@ -26,7 +25,7 @@ try {
   p.setDefaultTimeout(30000);
   const verified = p.getByText("Mesh verified");
   const generate = p.getByText("Generate shadow");
-  const upload = p.locator("input[type=file]");
+  const upload = p.locator("input[type=file]:not([aria-label])");
   const save = async (name) => {
     const dl = p.waitForEvent("download");
     await p.getByText("Export STL").click();
@@ -35,10 +34,10 @@ try {
     const files = unzipSync(await readFile(path));
     assert.equal(
       Object.keys(files).filter((f) => f.endsWith(".stl")).length,
-      7,
+      6,
     );
     assert.ok(files["Wall template.svg"]);
-    assert.equal(Object.keys(files).length, 9);
+    assert.equal(Object.keys(files).length, 8);
     return files;
   };
   const saveProjection = async (name) => {
@@ -83,7 +82,7 @@ try {
   await saveProjection("Throne");
   await p.goto(server.resolvedUrls.local[0]);
   await verified.waitFor();
-  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
   assert.equal(await p.locator(".wall .cover img").count(), 0);
   assert.equal(await upload.count(), 1);
   const face = await p.locator(".cover").boundingBox();
@@ -91,7 +90,7 @@ try {
   assert.ok(Math.abs(face.width / disc.width - 0.08) < 0.001);
   const initial = await p.locator(".measure").textContent();
   console.log(initial);
-  assert.match(initial, /9[0-9]% shadow overlap/);
+  assert.match(initial, /(8[5-9]|9[0-9])% shadow overlap/);
   await p.screenshot({ path: join(dir, "sample.png") });
   await p.context().setOffline(true);
   const tooltip = p.getByRole("tooltip");
@@ -117,7 +116,7 @@ try {
   const original = await save("sample");
   const instructions = new TextDecoder().decode(original["Assembly.txt"]);
   assert.match(instructions, /Kingbright APT1608QWF\/D/);
-  assert.match(instructions, /7.25 mm tube/);
+  assert.match(instructions, /7.25 mm post/);
   assert.match(instructions, /20 mA/);
   assert.equal(
     await p
@@ -125,14 +124,76 @@ try {
       .getAttribute("aria-pressed"),
     "true",
   );
+  // Swap two printed sides, then give one side its own image.
+  const sideAt = (name) => p.locator("aside").getByLabel(name, { exact: true });
+  const wallMask = () =>
+    p.locator(".wall canvas").evaluate((el) => el.toDataURL());
+  const beforeSwap = await wallMask();
+  await sideAt("Top").selectOption({ label: "Side 2" });
+  await verified.waitFor({ state: "hidden" });
+  await verified.waitFor();
+  assert.equal(await sideAt("Right").inputValue(), "0");
+  assert.notEqual(await wallMask(), beforeSwap);
+  const swapped = await save("swapped");
+  assert.deepEqual(swapped["Top.stl"], original["Right.stl"]);
+  assert.deepEqual(swapped["Right.stl"], original["Top.stl"]);
+  for (const same of ["Bottom", "Left", "Wall plate", "Front cover"])
+    assert.deepEqual(swapped[same + ".stl"], original[same + ".stl"]);
+  assert.match(
+    new TextDecoder().decode(swapped["Assembly.txt"]),
+    /Top: side 2, Right: side 1/,
+  );
+  await p.getByTitle("Restore original sides").click();
+  await verified.waitFor({ state: "hidden" });
+  await verified.waitFor();
+  assert.equal(await wallMask(), beforeSwap);
+  const picker = p.waitForEvent("filechooser");
+  await p.getByRole("button", { name: "Change image on left side" }).click();
+  await (
+    await picker
+  ).setFiles({
+    name: "bar.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect x="8" y="44" width="30" height="12"/></svg>',
+    ),
+  });
+  await p.getByRole("option", { name: "Side 4 · bar.svg" }).first().waitFor({
+    state: "attached",
+  });
+  await verified.waitFor();
+  await p.screenshot({ path: join(dir, "sides.png") });
+  const mixed = await save("mixed");
+  assert.notDeepEqual(mixed["Left.stl"], original["Left.stl"]);
+  for (const same of ["Top", "Right", "Bottom"])
+    assert.deepEqual(mixed[same + ".stl"], original[same + ".stl"]);
+  // At 52 cm the mixed sides use a shorter box than the original image would.
+  // Restoring must keep that depth, so that printed sides still fit.
+  const diameter = p.locator(
+    'aside [aria-label="Projection diameter"] [role=slider]',
+  );
+  const setDiameter = async (cm) => {
+    const from = Number(await diameter.getAttribute("aria-valuenow"));
+    for (let i = 0; i < Math.abs(cm - from); i++)
+      await diameter.press(cm < from ? "ArrowLeft" : "ArrowRight");
+    assert.equal(await diameter.getAttribute("aria-valuenow"), String(cm));
+    await verified.waitFor();
+  };
+  const depth = async () =>
+    (await p.locator("aside").innerText()).match(/Box depth ([\d.]+) mm/)[1];
+  await setDiameter(52);
+  const held = await depth();
+  assert.equal(held, "95.4");
+  await p.getByTitle("Restore original sides").click();
+  await verified.waitFor({ state: "hidden" });
+  await verified.waitFor();
+  assert.equal(await depth(), held);
+  await setDiameter(75);
   await p.getByRole("button", { name: "Rose LED" }).click();
   await saveProjection("Rose");
   await p.getByRole("button", { name: "White LED", exact: true }).click();
   // Reproduce the screenshot and the 32 cm setting using actual slider events.
   const scale = p.locator('aside [aria-label="Image scale"]');
-  const diameter = p.locator(
-    'aside [aria-label="Projection diameter"] [role=slider]',
-  );
   assert.equal(
     await p.locator('aside [aria-label="LED distance from wall"]').count(),
     0,
@@ -224,7 +285,7 @@ try {
     .filter({ hasText: "support bridge" })
     .waitFor();
   assert.ok(await generate.isEnabled());
-  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
   const removeBackground = p.getByRole("switch", { name: "Remove background" });
   const sourceAlpha = () =>
     p.locator(".cropStage canvas").evaluate((c) => {
@@ -260,7 +321,7 @@ try {
     .filter({ hasText: "support bridge" })
     .waitFor();
   await p.getByRole("button", { name: "Cancel", exact: true }).click();
-  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
   const dimensions = p.locator(".boxDimensions");
   assert.equal(await dimensions.count(), 0);
   await p.getByText("3D model").click();
@@ -292,9 +353,9 @@ try {
   };
   await upload.setInputFiles(fixture);
   await generate.waitFor();
-  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
   await p.getByRole("button", { name: "Cancel", exact: true }).click();
-  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
   assert.equal(
     await p.getByText("3D model").getAttribute("aria-pressed"),
     "true",
@@ -352,7 +413,7 @@ try {
   await p.screenshot({ path: join(dir, "projected.png") });
   const updated = await save("crop");
   assert.notDeepEqual(original["Right.stl"], updated["Right.stl"]);
-  const reloaded = ["Wall plate", "Wire tube", "Front cover", ...names].map(
+  const reloaded = partNames.map(
     (name) =>
       new Mesh(
         new STLLoader().parse(new Uint8Array(updated[name + ".stl"]).buffer),

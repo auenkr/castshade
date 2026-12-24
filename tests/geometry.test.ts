@@ -8,12 +8,13 @@ import {
   lit,
   outer,
   plate,
+  joint,
   lid,
   cols,
   connect,
   N,
 } from "../src/editor/geometry.ts";
-import { ledSpec, stackDepth } from "../src/editor/led.ts";
+import { ledSpec } from "../src/editor/led.ts";
 import { ledAssembly, parts, assembly, archive } from "../src/editor/model.ts";
 const white = new Uint8ClampedArray(N * N * 4).fill(255);
 test("reject uniform art, hidden art and dimensions outside the calibrated range", () => {
@@ -24,7 +25,7 @@ test("reject uniform art, hidden art and dimensions outside the calibrated range
   assert.throws(() => design(center, 128, false, 72, 480));
   assert.throws(() => design(white, 128, false, 20, 20));
 });
-test("join diagonal contacts and both glue bands without wrapping across edges", () => {
+test("join diagonal contacts and both screw bands without wrapping across edges", () => {
   const cells = new Uint8Array(cols * 20);
   cells.fill(1, 0, cols);
   cells.fill(1, -cols);
@@ -66,12 +67,11 @@ test("direction, scale and supported extremes", () => {
       const objects = assembly(parts(d), height, false);
       const bounds = objects.map((obj) => new T.Box3().setFromObject(obj));
       const near = (v: number, w: number) => assert.ok(Math.abs(v - w) < 1e-4);
-      near(bounds[1].min.z, height + stackDepth);
-      near(bounds[1].max.z, lid(height));
-      near(bounds[2].min.z, lid(height));
-      for (const box of bounds.slice(3)) {
-        near(box.min.z, plate);
-        near(box.max.z, lid(height));
+      near(bounds[1].min.z, height + 1);
+      near(bounds[1].max.z, lid(height) + plate);
+      for (const box of bounds.slice(2)) {
+        near(box.min.z, plate + joint.clearance);
+        near(box.max.z, lid(height) - joint.clearance);
         assert.ok(box.min.x >= -outer - 0.0001 && box.max.y <= outer + 0.0001);
       }
     }
@@ -80,7 +80,7 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
   const d = design(art, 128, false, 72, 480);
   const items = parts(d);
   const files = unzipSync(archive(items, ""));
-  assert.equal(Object.keys(files).length, 9);
+  assert.equal(Object.keys(files).length, 8);
   const template = new TextDecoder().decode(files["Wall template.svg"]);
   assert.match(template, /width="90mm" height="100mm"/);
   assert.match(template, /translate\(-16 0\)/);
@@ -174,11 +174,12 @@ test("reloaded STL shadows reproduce the selected pixels and detect a rotated as
     t.diagnostic(
       `${height} mm, Ø${diameter} mm, invert=${invert}, IoU=${overlap.toFixed(3)}, recall=${recall.toFixed(3)}`,
     );
-    assert.ok(overlap > 0.84);
+    // Braces cost thin artwork like this more than a solid figure.
+    assert.ok(overlap > 0.65);
     assert.ok(recall > 0.93);
     if (!invert) {
       const rotated = assembly(
-        [...items.slice(0, 3), items[4], items[5], items[6], items[3]],
+        [...items.slice(0, 2), items[3], items[4], items[5], items[2]],
         height,
         false,
       );
@@ -208,12 +209,12 @@ test("physical limits tighten only when the box can obscure the whole silhouette
       small.fill(0, i, i + 3);
     }
   assert.deepEqual(projectionLimits(small, 128, false, 72, 480), {
-    minDiameter: 43,
-    minHeight: 60,
+    minDiameter: 46,
+    minHeight: 61,
   });
   assert.deepEqual(projectionLimits(small, 128, false, 72, 430), {
-    minDiameter: 43,
-    minHeight: 71,
+    minDiameter: 46,
+    minHeight: 103,
   });
   assert.throws(() => design(small, 128, false, 72, 410), /No contrast/);
   assert.throws(() => design(small, 128, false, 68, 430), /No contrast/);
@@ -247,10 +248,22 @@ test("compact box fits the projected circle and keeps the post out of the apertu
   const board = new T.Box3().setFromObject(
     electronics.getObjectByName("Carrier")!,
   );
-  const post = new T.Box3().setFromObject(components[1]);
   assert.equal(lens.min.z, d.height);
-  assert.equal(board.max.z, post.min.z);
-  assert.equal(post.max.z, lid(d.height));
+  // The carrier rests on the end of the post, around its bore.
+  for (const [x, clear] of [
+    [3.2, 0],
+    [2, 9.45],
+  ]) {
+    const ray = new T.Raycaster(
+      new T.Vector3(x, -0.5, board.max.z - 1),
+      new T.Vector3(0, 0, 1),
+    );
+    const hit = ray.intersectObject(components[1], false)[0];
+    assert.ok(
+      Math.abs(hit.distance - 1 - (clear && lid(d.height) - board.max.z)) <
+        1e-4,
+    );
+  }
   assert.equal(new T.Box3().setFromObject(electronics).min.z, d.height);
   // Measure the printed recess from the wall, both on and off the cable path.
   for (const [x, y, depth] of [
@@ -260,12 +273,12 @@ test("compact box fits the projected circle and keeps the post out of the apertu
     [0, -2, 0],
   ]) {
     const ray = new T.Raycaster(new T.Vector3(x, y, 0), new T.Vector3(0, 0, 1));
-    const hit = ray.intersectObject(components[2], false)[0];
+    const hit = ray.intersectObject(components[1], false)[0];
     assert.ok(Math.abs(hit.distance - lid(d.height) - depth) < 1e-4);
   }
   // Hold the wall plate and panels fixed, then add the complete light module.
   const withoutMount = simulate(
-    [components[0], ...components.slice(3)],
+    [components[0], ...components.slice(2)],
     d.height,
     d.diameter,
   );

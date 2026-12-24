@@ -849,3 +849,34 @@ dialog::backdrop {
   margin-top: 3px;
   font-weight: 400;
 }
+.sides {
+  display: grid;
+  gap: 8px;
+}
+.sides label {
+  width: 52px;
+}
+.sides select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #39393d;
+  border-radius: 6px;
+  background: #2a2a2e;
+  color: #f6f6f7;
+  color-scheme: dark;
+  font: inherit;
+}
+.sides button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.sides svg {
+  width: 15px;
+}
+.sides :disabled {
+  opacity: 0.5;
+}
