@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { createRoot } from "react-dom/client";
+
 import {
   BookOpen,
   ClipboardPaste,
@@ -21,9 +21,9 @@ import {
   Minimize,
   Monitor,
 } from "lucide-react";
-import { Button } from "./components/ui/button";
-import { Slider } from "./components/ui/slider";
-import { Switch } from "./components/ui/switch";
+import { Button } from "../components/ui/button";
+import { Slider } from "../components/ui/slider";
+import { Switch } from "../components/ui/switch";
 import {
   warmup,
   sourceFor,
@@ -34,7 +34,14 @@ import {
 import { projectionIssue } from "./validation";
 import { HD, excludedWidth } from "./simulator";
 import { colors, gradient, exportPNG } from "./projection";
-import { N, outer, lid, plate } from "./geometry";
+import {
+  N,
+  outer,
+  lid,
+  plate,
+  defaultDiameterCM,
+  maxDiameterCM,
+} from "./geometry";
 import {
   CropDialog,
   drawCrop,
@@ -45,8 +52,6 @@ import {
 import Generator from "./generate.worker.ts?worker&inline";
 import type { Response as GenerationResponse } from "./generate.worker";
 import { unpack, parts, render, download, guide } from "./model";
-import "@fontsource-variable/inter";
-import "./style.css";
 
 function Range({
   description,
@@ -86,10 +91,10 @@ function Range({
     </div>
   );
 }
-const throne = new URLSearchParams(location.search).get("example") === "throne";
-const sample = throne
-  ? { url: "./throne.svg", name: "Throne.svg" }
-  : { url: "./hanuman.png", name: "Hanuman.png" };
+const samples = {
+  throne: { url: "./throne.svg", name: "Throne.svg" },
+  default: { url: "./hanuman.png", name: "Hanuman.png" },
+};
 type Selection = {
   file: Source;
   image?: Artwork;
@@ -108,7 +113,8 @@ type Verified = {
   overlap: number;
   bridges: number;
 };
-function App() {
+export function Editor({ throne }: { throne: boolean }) {
+  const sample = throne ? samples.throne : samples.default;
   const [led, setLed] = useState(colors[throne ? 2 : 0][1]);
   const [choice, choose] = useState<Selection>({
     file: sample,
@@ -117,7 +123,7 @@ function App() {
     inverse: false,
     crop: throne ? { x: -0.028, y: -0.021, size: 89 } : initialCrop,
     heightMM: throne ? 90 : 72,
-    diameter: throne ? 55 : 48,
+    diameter: defaultDiameterCM,
   });
   const [verified, commit] = useState<Verified>();
   const {
@@ -161,7 +167,7 @@ function App() {
       crop: initialCrop,
       inverse: false,
       heightMM: 72,
-      diameter: 48,
+      diameter: defaultDiameterCM,
     });
     setLed(colors[0][1]);
     Z(100);
@@ -506,12 +512,12 @@ function App() {
             />
             <Range
               label="Projection diameter"
-              description={`Width of the light circle, scaled to fit this preview. The box blocks ${(excludedWidth(heightMM) / 10).toFixed(1)} cm at the center.${limits.minDiameter > 32 ? ` This crop needs at least ${limits.minDiameter} cm.` : ""}`}
+              description={`The ${(2 * outer) / 10} cm box spans ${((2 * outer * 10) / diameter).toFixed(1)}% of the light circle. The rim hides ${(excludedWidth(heightMM) / 10).toFixed(1)} cm at the center.${limits.minDiameter > 32 ? ` This crop needs at least ${limits.minDiameter} cm.` : ""}`}
               value={diameter}
               set={(diameter) => propose({ diameter })}
               unit=" cm"
               min={Math.min(limits.minDiameter, diameter)}
-              max={64}
+              max={maxDiameterCM}
             />
           </section>
           <div className="status" aria-live="polite">
@@ -698,7 +704,7 @@ function App() {
         <p>
           The light passes through four patterned sides onto the same wall that
           holds the box. The front cover hides the center. The preview assumes a
-          3 mm emitting area and estimates how the light fades and shadow edges
+          1 mm emitting area and estimates how the light fades and shadow edges
           soften. Your LED beam, wall texture and reflections will affect the
           result.
         </p>
@@ -717,4 +723,3 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);

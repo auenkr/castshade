@@ -1,7 +1,7 @@
 import { R } from "./geometry.ts";
 
 export const wallRGB = [25, 23, 25];
-const emitterDiameter = 3;
+const emitterDiameter = 1;
 
 // A circular emitter of diameter D has standard deviation D/4 along each
 // axis. At a panel cut the projected spread scales with magnification - 1.

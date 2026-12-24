@@ -1,12 +1,16 @@
 import triangulate from "cdt2d";
 import { ShapeUtils, Vector2 } from "three";
 // Millimeters. The mounting wall is z=0. Side indices run clockwise from top.
-export const R = 48,
+export const R = 28.8,
   thickness = 1.2,
   outer = R + thickness,
   plate = 2.4,
-  start = 6,
-  cols = 160,
+  start = 7.5,
+  cols = 120,
+  defaultDiameterCM = 75,
+  maxDiameterCM = 90,
+  postGap = 13,
+  mountSpacing = 32,
   N = 800;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [
@@ -108,7 +112,7 @@ export function design(
     height < 60 ||
     height > 90 ||
     diameter < 320 ||
-    diameter > 640 ||
+    diameter > maxDiameterCM * 10 ||
     pixels.length !== N * N * 4
   )
     throw Error("Invalid projection dimensions.");
@@ -118,7 +122,7 @@ export function design(
     (_, i) =>
       height * (1 - (2 * R * Math.hypot(1, (2 * i) / cols - 1)) / diameter),
   );
-  const rows = Math.floor((stops[0] - start) / 0.52);
+  const rows = Math.floor((stops[0] - start) / 0.42);
   let dark = 0,
     open = 0;
   const panels = axes.map(([nx, ny], side) => {
@@ -222,7 +226,7 @@ function contours({ cells, stops }: Panel, height: number) {
           .clone()
           .lerp(midpoint, 0.5)
           .sub(raw[i])
-          .clampLength(0, 0.33)
+          .clampLength(0, 0.26)
           .add(raw[i]);
       });
     }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Move, RotateCcw, X, ArrowRight } from "lucide-react";
-import { Button } from "./components/ui/button";
-import { Slider } from "./components/ui/slider";
+import { Button } from "../components/ui/button";
+import { Slider } from "../components/ui/slider";
 import {
   prepare,
   sourceFor,
@@ -11,7 +11,7 @@ import {
 } from "./analysis";
 import Draft from "./generate.worker?worker&inline";
 import { gradient } from "./projection";
-import { Switch } from "./components/ui/switch";
+import { Switch } from "../components/ui/switch";
 import { N, outer } from "./geometry";
 import { excludedWidth } from "./simulator";
 

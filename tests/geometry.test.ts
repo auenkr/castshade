@@ -7,13 +7,15 @@ import {
   design,
   lit,
   outer,
+  R,
+  postGap,
   plate,
   lid,
   cols,
   connect,
   N,
-} from "./geometry.ts";
-import { parts, assembly, archive } from "./model.ts";
+} from "../src/editor/geometry.ts";
+import { parts, assembly, archive } from "../src/editor/model.ts";
 const white = new Uint8ClampedArray(N * N * 4).fill(255);
 test("reject uniform art, hidden art and dimensions outside the calibrated range", () => {
   for (const invert of [true, false])
@@ -56,7 +58,7 @@ for (let y = 0; y < N; y++)
   }
 test("direction, scale and supported extremes", () => {
   for (const height of [60, 90])
-    for (const diameter of [320, 640]) {
+    for (const diameter of [320, 640, 900]) {
       const d = design(art, 128, false, height, diameter);
       assert.equal(lit(d, -0.16 * diameter, 0.25 * diameter), false);
       assert.equal(lit(d, 0.16 * diameter, 0.25 * diameter), true);
@@ -66,7 +68,7 @@ test("direction, scale and supported extremes", () => {
       const bounds = objects.map((obj) => new T.Box3().setFromObject(obj));
       const near = (v: number, w: number) => assert.ok(Math.abs(v - w) < 1e-4);
       near(bounds[1].min.z, plate);
-      near(bounds[1].max.z, height - 7);
+      near(bounds[1].max.z, height - postGap);
       near(bounds[2].min.z, lid(height));
       for (const box of bounds.slice(3)) {
         near(box.min.z, plate);
@@ -107,15 +109,15 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
       );
       count++;
     }
-  assert.equal(count, 600);
+  assert.equal(count, 616);
 });
 
-import { simulate, compare } from "./simulator.ts";
+import { simulate, compare } from "../src/editor/simulator.ts";
 import {
   mergeGeometries,
   mergeVertices,
 } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { validateMesh } from "./model.ts";
+import { validateMesh } from "../src/editor/model.ts";
 
 test("reject corrupt print meshes", () => {
   const g = new T.BoxGeometry();
@@ -193,25 +195,25 @@ test("reloaded STL shadows reproduce the selected pixels and detect a rotated as
   }
 });
 
-import { projectionLimits } from "./geometry.ts";
-import { projectionIssue } from "./validation.ts";
+import { projectionLimits } from "../src/editor/geometry.ts";
+import { projectionIssue } from "../src/editor/validation.ts";
 test("physical limits tighten only when the box can obscure the whole silhouette", () => {
   const small = white.slice();
   for (let y = 370; y < 430; y++)
-    for (let x = 300; x < 500; x++) {
+    for (let x = 340; x < 460; x++) {
       const i = (y * N + x) * 4;
       small.fill(0, i, i + 3);
     }
   assert.deepEqual(projectionLimits(small, 128, false, 72, 480), {
-    minDiameter: 42,
+    minDiameter: 43,
     minHeight: 60,
   });
-  assert.deepEqual(projectionLimits(small, 128, false, 72, 420), {
-    minDiameter: 42,
-    minHeight: 70,
+  assert.deepEqual(projectionLimits(small, 128, false, 72, 430), {
+    minDiameter: 43,
+    minHeight: 71,
   });
   assert.throws(() => design(small, 128, false, 72, 410), /No contrast/);
-  assert.throws(() => design(small, 128, false, 68, 420), /No contrast/);
+  assert.throws(() => design(small, 128, false, 68, 430), /No contrast/);
   assert.deepEqual(projectionLimits(art, 128, false, 72, 480), {
     minDiameter: 32,
     minHeight: 60,
@@ -223,4 +225,22 @@ test("mesh diagnostics do not leak triangle numbers into the editor", () => {
   );
   assert.doesNotMatch(msg, /Degenerate|305|20\.60/);
   assert.match(msg, /scale/);
+});
+
+test("compact box fits the projected circle and keeps the post out of the aperture", () => {
+  const d = design(art, 128, false, 72, 750);
+  const components = assembly(parts(d), 72, false);
+  const bounds = new T.Box3();
+  components.forEach((o) => bounds.expandByObject(o));
+  const size = bounds.getSize(new T.Vector3());
+  assert.ok(Math.abs(size.x - 60) < 1e-4);
+  assert.ok(Math.abs(size.y - 60) < 1e-4);
+  assert.ok(Math.abs(size.z - 83.4) < 1e-4);
+  assert.ok(Math.abs(size.x / d.diameter - 0.08) < 1e-6);
+  const post = new T.Box3().setFromObject(components[1]);
+  const postRadius = post.max.x;
+  for (const h of [60, 72, 90]) {
+    const postShadow = (postRadius * h) / postGap;
+    assert.ok(postShadow < R);
+  }
 });

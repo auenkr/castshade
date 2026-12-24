@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lightLevel, penumbra, spread } from "./lighting.ts";
-import { stops } from "./projection.ts";
+import { lightLevel, penumbra, spread } from "../src/editor/lighting.ts";
+import { stops } from "../src/editor/projection.ts";
 
 test("illumination falls smoothly into wall color across settings and LED colors", () => {
   for (const height of [60, 72, 90])

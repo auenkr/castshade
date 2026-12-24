@@ -5,6 +5,8 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { zipSync, strToU8 } from "fflate";
 import {
   axes,
+  postGap,
+  mountSpacing,
   lid,
   names,
   outer,
@@ -78,11 +80,11 @@ function hardware(post: boolean, height: number) {
   }
   hole(0, 2.5);
   if (!post) {
-    hole(-28, 2.2);
-    hole(28, 2.2);
+    hole(-mountSpacing / 2, 2.2);
+    hole(mountSpacing / 2, 2.2);
   }
   const g = new T.ExtrudeGeometry(shape, {
-    depth: post ? height - 7 - plate : plate,
+    depth: post ? height - postGap - plate : plate,
     bevelEnabled: false,
     curveSegments: 32,
   });
@@ -139,13 +141,13 @@ export function unpack(items: PackedMesh[]) {
   });
 }
 export function guide(height: number, diameter: number) {
-  return `Wall-mounted shadow box • 98.4 × 98.4 × ${(lid(height) + plate).toFixed(1)} mm. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
+  return `Wall-mounted shadow box • ${2 * outer} × ${2 * outer} × ${(lid(height) + plate).toFixed(1)} mm. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
-1. Print seven parts in mm as supplied using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.12 mm layers and solid fill. Check thin bridges and sloped cuts in your slicer. Keep the four panels labeled as you remove them.
+1. Print seven parts in mm as supplied using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin bridges and sloped cuts in your slicer. Keep the four panels labeled as you remove them.
 
-2. Use a suitable wall fixing through each Ø4.4 mm hole, 56 mm apart horizontally. Seat the rear plate flush on a flat wall. Feed insulated extra-low-voltage leads through the wall behind the Ø5 mm center hole. Check for hidden utilities before drilling. No mains wiring inside the box.
+2. Use a suitable wall fixing through each Ø4.4 mm hole, ${mountSpacing} mm apart horizontally. Seat the rear plate flush on a flat wall. Feed insulated extra-low-voltage leads through the wall behind the Ø5 mm center hole. Check for hidden utilities before drilling. No mains wiring inside the box.
 
-3. Glue the Ø8 mm hollow post over the center hole. Route both wires up its Ø5 mm bore. Secure a tiny, current-limited radial LED on insulated leads with its emitting center 7 mm above the post. Keep the emitter small and clear of the post. Use a low-power source that emits sideways and back toward the wall in all directions. Test coverage and temperature with an external low-voltage supply.
+3. Glue the Ø8 mm hollow post over the center hole. Route both wires up its Ø5 mm bore. Secure a tiny, current-limited radial LED on insulated leads with its emitting center ${postGap} mm above the post. Use an approximately 1 mm emitting area to limit blur at this magnification. Keep the leads centered and secure. Use a low-power source that emits sideways and back toward the wall in all directions. Test coverage and temperature with an external low-voltage supply.
 
 4. Looking at the wall, fit Top, Right, Bottom and Left clockwise. The print-bed face goes outside. The narrow solid band at print Y = 0 meets the wall plate. The wide solid band meets the front cover. Dry-fit the 45° corners, tape and test in the dark, then bond the edges. Secure the opaque cover after checking alignment. Avoid adhesive in the openings.`;
 }
@@ -179,14 +181,14 @@ export function assembly(
   height: number,
   split: boolean,
 ) {
-  const gap = split ? 28 : 0;
+  const gap = split ? 22 : 0;
   return items.map((item, i) => {
     const obj = item.clone();
     if (i === 0) obj.position.z = -gap;
     if (i === 1) obj.position.z = plate;
     if (i === 2) {
       obj.position.z = lid(height) + gap;
-      obj.position.x = split ? 135 : 0;
+      obj.position.x = split ? 103 : 0;
     }
     if (i >= 3) {
       const [nx, ny] = axes[i - 3];
@@ -220,7 +222,7 @@ export function render(
   const center = new T.Vector3(split ? 33 : 0, 0, height / 2);
   camera.position
     .set(
-      ...((split ? [295, 213, 455] : [215, 142, 222]) as [
+      ...((split ? [220, 165, 338] : [160, 103, 161]) as [
         number,
         number,
         number,
@@ -247,11 +249,11 @@ export function render(
   scene.add(led, glow);
   const leads = [-1, 1].map((x) => {
     const wire = new T.Mesh(
-      new T.CylinderGeometry(0.35, 0.35, 7),
+      new T.CylinderGeometry(0.35, 0.35, postGap),
       new T.MeshBasicMaterial({ color: 0x373737 }),
     );
     wire.rotation.x = Math.PI / 2;
-    wire.position.set(x, 0, height - 3.5);
+    wire.position.set(x, 0, height - postGap / 2);
     scene.add(wire);
     return wire;
   });

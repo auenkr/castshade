@@ -1,10 +1,10 @@
 import { Mesh } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-import { assembly } from "./model.ts";
+import { assembly } from "../src/editor/model.ts";
 import { gunzipSync } from "node:zlib";
-import { penumbra } from "./lighting.ts";
-import { HD, simulate } from "./simulator.ts";
-import { names } from "./geometry.ts";
+import { penumbra } from "../src/editor/lighting.ts";
+import { HD, simulate } from "../src/editor/simulator.ts";
+import { names } from "../src/editor/geometry.ts";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { preview } from "vite";
@@ -38,8 +38,15 @@ try {
     );
     return files;
   };
+  await p.goto(server.resolvedUrls.local[0] + "?example=throne");
+  await verified.waitFor();
+  assert.equal(await p.locator(".source b").innerText(), "Throne.svg");
   await p.goto(server.resolvedUrls.local[0]);
   await verified.waitFor();
+  assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  const face = await p.locator(".cover").boundingBox();
+  const disc = await p.locator(".light").boundingBox();
+  assert.ok(Math.abs(face.width / disc.width - 0.08) < 0.001);
   const initial = await p.locator(".measure").textContent();
   console.log(initial);
   assert.match(initial, /9[0-9]% shadow overlap/);
@@ -80,11 +87,11 @@ try {
   await diameter.press("End");
   await verified.waitFor();
   assert.equal(await height.getAttribute("aria-valuenow"), "90");
-  assert.equal(await diameter.getAttribute("aria-valuenow"), "64");
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "90");
   assert.match(await p.locator(".settingHelp").first().innerText(), /101.4 mm/);
   await p.getByTitle("Reset settings").click();
   await verified.waitFor();
-  assert.equal(await diameter.getAttribute("aria-valuenow"), "48");
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "75");
   const light = p.locator(".light");
   const warm = await light.evaluate(
     (el) => getComputedStyle(el).backgroundImage,
@@ -210,8 +217,8 @@ try {
         new STLLoader().parse(new Uint8Array(updated[name + ".stl"]).buffer),
       ),
   );
-  const simulated = simulate(assembly(reloaded, 72, false), 72, 480, HD);
-  const expected = penumbra(simulated, 72, 480);
+  const simulated = simulate(assembly(reloaded, 72, false), 72, 750, HD);
+  const expected = penumbra(simulated, 72, 750);
   const packed = await p.locator(".wall canvas").evaluate(async (c) => {
     if (
       c.width !== 4096 ||
@@ -245,10 +252,19 @@ try {
   await p.getByText("Reset crop").click();
   await generate.click();
   await verified.waitFor();
+  const diameterBar = p.locator('aside [aria-label="Projection diameter"]');
+  await diameterBar.scrollIntoViewIfNeeded();
+  const bounds = await diameterBar.boundingBox();
+  await p.mouse.click(
+    bounds.x + (bounds.width * (48 - 32)) / (90 - 32),
+    bounds.y + bounds.height / 2,
+  );
+  await verified.waitFor();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "48");
   await scale.scrollIntoViewIfNeeded();
   const smallBar = await scale.boundingBox();
   await p.mouse.click(
-    smallBar.x + (smallBar.width * (42 - 20)) / 280,
+    smallBar.x + (smallBar.width * (29 - 20)) / 280,
     smallBar.y + smallBar.height / 2,
   );
   await verified.waitFor();
@@ -257,7 +273,7 @@ try {
   await p.getByText(/Kept the last valid design/).waitFor();
   assert.equal(
     await scale.locator("[role=slider]").getAttribute("aria-valuenow"),
-    "42",
+    "29",
   );
   await p.getByLabel("Dismiss message").click();
   const lastValid = await save("before-rejection");
