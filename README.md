@@ -30,7 +30,7 @@ Every joint has 0.1 mm clearance. The nominal gap at a corner can show as a fain
 
 Print the [wall template](example/Wall-template.svg) at 100% and measure the 20 mm scale before marking the screw centers. Use two level pan-head screws 32 mm apart with 3.5–4 mm shanks, 7–8.5 mm heads and fixings rated for the actual load and wall type. Start with 2.6 mm clearance under each head. Fit both heads through the 9.6 mm openings and lower the box 10 mm into the 4.6 mm slots. Leave clearance above the box and slack in the power cable so the complete assembly can lift off. The plate has no load rating or anti-lift latch.
 
-The LED sits at the center of the front cover on a post that is part of the cover. Two insulated leads pass through its 5 mm bore, along a 2 × 1.2 mm groove and under the ring to the top edge. This puts all the wiring behind the emitting surface. See the [dimension drawing](example/Box-dimensions.svg).
+The LED sits at the center of the front cover on a post that is part of the cover. Two insulated leads pass through its 5 mm bore, along a 2 × 1.2 mm groove and under the ring to the top edge. This puts all the wiring behind the emitting surface. See the [dimension drawing](example/Box-dimensions.svg), drawn at the 90 mm LED distance. Depth varies by design.
 
 ## Changing a side
 

@@ -183,6 +183,7 @@ export function Editor({ throne }: { throne: boolean }) {
   const checking = choice !== verified?.selection && !error;
   function propose(changes: Partial<Selection>) {
     E("");
+    noteSide("");
     setPreviewHeight(undefined);
     choose((previous) => ({
       ...previous,
