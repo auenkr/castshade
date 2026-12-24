@@ -9,6 +9,7 @@ import {
   axes,
   design,
   joint,
+  key,
   latch,
   lid,
   N,
@@ -104,6 +105,37 @@ for (const [height, diameter] of [
       for (const out of [0, 0.05, 0.5, 1, 1.5, 2, 3, 4, 8, 20])
         for (const part of released)
           assert.ok(pull(part, out) < 1e-3, `${names[side]} is trapped`);
+      // The assembly guide lifts one end first. Tilt that end until its keys
+      // are free while the other end stays latched, then pull the side off.
+      const length = lid(height) - plate;
+      const free =
+        (Math.asin((key.length + 0.1) / (length - key.high)) * 180) / Math.PI;
+      barbs.forEach((lifted, end) => {
+        const hinge = end ? plate : lid(height);
+        const slide = end ? 0.03 : -0.03; // within the end clearance
+        const tilt = (m: Manifold, angle: number, out: number) =>
+          m
+            .rotate([0, 0, (-Math.atan2(ny, nx) * 180) / Math.PI])
+            .translate([-R, 0, -hinge])
+            .rotate([0, end ? angle : -angle, 0])
+            .translate([R + out, 0, hinge + slide])
+            .rotate([0, 0, (Math.atan2(ny, nx) * 180) / Math.PI]);
+        const freed = (b: (typeof barbs)[number]) =>
+          b.part.translate([0, 0, b.away * latch.release]);
+        const held = barbs[1 - end];
+        for (const step of [0.25, 0.5, 0.75, 1])
+          for (const part of [rest, freed(lifted), held.part])
+            assert.ok(
+              overlap(tilt(part, free * step, 0.1 * step), others) < 1e-3,
+              `${names[side]} jams when tilted`,
+            );
+        for (const out of [0.5, 1, 2, 3, 4, 8])
+          for (const part of [rest, freed(lifted), freed(held)])
+            assert.ok(
+              overlap(tilt(part, free, out), others) < 1e-3,
+              `${names[side]} jams on the way out`,
+            );
+      });
       // Any other push meets the frame within the clearance.
       const slack = joint.clearance + 0.05;
       const sideways = joint.fit + 0.05;

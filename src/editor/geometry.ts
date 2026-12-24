@@ -541,7 +541,7 @@ export function panelMesh(panel: Panel, height: number) {
       post(
         [
           [0, 0],
-          [key.length - 0.6, 0],
+          [key.length - 1.4, 0], // tapered so the side can tilt in and out
           [key.length, 0.4],
         ].map(([depth, taper]) => [
           depth,

@@ -51,7 +51,9 @@ Each side is 2 mm thick and has two diagonal braces that lean in opposite direct
 | Zoro (default)             | 0.03 mm  | 6 MPa       |
 | Nearly blank artwork       | 0.6 mm   | 8 MPa       |
 
-Printed PLA typically fails around 50 MPa. Use these figures to compare designs. Peak stress is read at the element corners and rises on a finer mesh (to about 10 MPa for the nearly blank artwork), so treat it as an estimate. The model leaves out play in the joints, the latch slits, flex of the plate and cover, latch release, brace buckling, layer adhesion and drops. Joint play can exceed the movement shown. No print has been load tested. [tests/joints.test.ts](tests/joints.test.ts) intersects the solid parts to check that nothing collides, that every latch blocks its side until released and that each side then lifts out alone.
+Printed PLA typically fails around 50 MPa. Use these figures to compare designs. Peak stress is read at the element corners and rises on a finer mesh (to about 10 MPa for the nearly blank artwork), so treat it as an estimate. The model leaves out play in the joints, the latch slits, flex of the plate and cover, latch release, brace buckling, layer adhesion and drops. Joint play can exceed the movement shown. No print has been load tested. [tests/joints.test.ts](tests/joints.test.ts) intersects the solid parts to check that nothing collides, that every latch blocks its side until released and that each side then lifts out alone, both straight and one end at a time.
+
+The table treats the ends of each side as rigidly held. In the real joint, a 5 N push at the cover puts about 5 N on each key (about 1 MPa in bending, by hand calculation). The band beside the rear slit bends between its two keys. A cautious estimate adds up to 0.4 mm of movement and 15 MPa there, before any play in the joints.
 
 In a plane-stress model with E = 2 GPa, each 40 mm latch strip bends 0.45 mm with about 5 N and 1.1% strain. That resists an outward pull of roughly 10 N per latch, assuming a friction coefficient of 0.3. Print settings and material change this a lot. PETG tolerates repeated flexing better than PLA.
 
