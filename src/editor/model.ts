@@ -114,7 +114,7 @@ export function guide(height: number, diameter: number) {
 
 1. Print six parts in mm as supplied (rims up, sides with the pegs up) using matte black filament. Lighter colors let stray light into the shadow. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin features and sloped cuts in your slicer. The wall plate and front cover fit every design. The four sides fit any design with the same ${height} mm LED distance.
 
-2. The box joins by shape alone, with no screws or glue. Each side has four rectangular keys that carry the load and a springy latch at each end. PETG flexes better than PLA for the latches. Clear any stringing from the two slits at each end of a side, then test one side in the wall plate before printing the rest.
+2. The box joins by shape alone, with no screws or glue. Each side has four rectangular keys that carry the load and a springy latch at each end. PETG flexes better than PLA for the latches. Clear any stringing from the two slits at each end of a side. Remove any sagging strands from the roofs of the sockets in the wall plate and front cover, because the keys press against them and set the LED distance. Then test one side in the wall plate before printing the rest.
 
 3. Print Wall template.svg at 100% and verify its 20 mm scale. Use two level pan-head screws ${mountSpacing} mm apart with anchors appropriate to the wall and load. Check for hidden utilities before drilling. Use 3.5–4 mm shanks and 7–8.5 mm heads. Start with ${(plate + 0.2).toFixed(1)} mm under each head and adjust for a snug fit. Fit the lower Ø${mount.entry} mm openings over the heads and slide down ${mount.travel} mm into the ${mount.slot} mm slots.
 

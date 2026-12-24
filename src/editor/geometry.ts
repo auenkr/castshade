@@ -586,14 +586,17 @@ export function panelMesh(panel: Panel, height: number) {
       to < rows - 1
         ? Math.min(...heights(to + 1)) - 0.3
         : lid(height) - joint.rimHeight - joint.clearance;
+    const first = !from;
     from = to;
     if (high - low < 0.4) continue;
     post(
       [0, seal.depth].map((depth) => {
         const scale = (R - depth) / R;
-        const [a, b] = [low, high].map(
-          (z) => height - (height - z) * scale - plate,
-        );
+        const ray = (z: number) => height - (height - z) * scale;
+        // The rear end runs flat along the ring instead. A slope there would
+        // open a line of sight between the two.
+        const a = (first ? low : ray(low)) - plate;
+        const b = ray(high) - plate;
         return [
           depth,
           rectangle((seal.from + seal.to) / 2, (seal.to - seal.from) / 2, a, b),

@@ -45,9 +45,10 @@ export async function buildFrame() {
           [-1, key.low - fit],
           [pocket, key.low - fit],
           [pocket, key.high + 2 * fit],
-          [0.8, key.high + 2 * fit],
-          // The latches hold the key against this short face.
-          [0.5, key.high + joint.seat],
+          [1.5, key.high + 2 * fit],
+          // The latches hold the key against this face. It prints as a bridge,
+          // so it is three lines wide.
+          [1.2, key.high + joint.seat],
           [-1, key.high + joint.seat],
         ]),
       ),

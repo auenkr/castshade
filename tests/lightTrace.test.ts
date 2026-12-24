@@ -149,6 +149,43 @@ for (const [name, least] of [
     t.diagnostic(`corner leak ${((100 * leaked) / rays).toFixed(2)}%`);
     assert.ok(leaked / rays < 0.002);
 
+    // Around the box, between it and the picture, the wall must be fully dark.
+    // Look closely at the corners, where the sides and rings meet.
+    let bright = 0,
+      worst = 0;
+    const inner = 30.2,
+      outer = excludedWidth(height) / 2 - 0.2;
+    for (let side = 0; side < 4; side++)
+      for (let r = inner; r < outer; r += 0.05)
+        for (let k = -40; k <= 40; k++) {
+          // Fine steps within 1 mm of the corner, then along the edge.
+          const along = Math.abs(k) <= 20 ? r - Math.abs(k) / 20 : (r * k) / 41;
+          const swap = k < 0;
+          const u = swap ? along : r,
+            v = swap ? r : along;
+          const [x, y] = [
+            [u, v],
+            [-v, u],
+            [-u, -v],
+            [v, -u],
+          ][side];
+          let seen = 0;
+          for (let s = 0; s < 16; s++) {
+            emit({ height: lens }, x, y, 0, corner, p);
+            if (
+              trace(x, y, 0, p[0] - x, p[1] - y, p[2], 0.999999, true)
+                .triangle < 0
+            )
+              seen++;
+          }
+          bright += +(seen > 0);
+          worst = Math.max(worst, seen / 16);
+        }
+    t.diagnostic(
+      `beside the box: ${bright} lit points, brightest ${(100 * worst).toFixed(0)}%`,
+    );
+    assert.equal(bright, 0);
+
     // The datasheet does not say where the light leaves the lens. This is the
     // worst case, with all of it from the front face.
     const flat = score(
