@@ -5,6 +5,8 @@ import { writeFile } from "node:fs/promises";
 import {
   R,
   joint,
+  key,
+  latch,
   lid,
   mountSpacing,
   outer,
@@ -16,27 +18,51 @@ import { mount } from "../src/editor/wallPlate.ts";
 export async function buildFrame() {
   const wasm = await Module();
   wasm.setup();
-  const { cube, cylinder, union } = wasm.Manifold;
+  const { cube, cylinder, extrude, union } = wasm.Manifold;
   const box = (x: number, y: number, z: number, at: [number, number, number]) =>
     cube([x, y, z]).translate(at);
   const block = (r: number, h: number, z: number) =>
     box(2 * r, 2 * r, h, [-r, -r, z]);
   const rod = (r: number, h: number, x: number, y: number, z: number) =>
     cylinder(h, r, r, 64).translate([x, y, z]);
-  // The sides screw into this ring. `screw` is the axis height above it.
-  function rim(screw: number) {
+  // The sides plug into this ring. All sockets are closed at the back, so no
+  // light leaves through a joint.
+  function rim() {
     const r = R - joint.clearance;
-    const holes = [0, 90, 180, 270].flatMap((turn) =>
-      [-joint.screwX, joint.screwX].map((x) =>
-        cylinder(joint.rimWidth + 2, joint.pilot, joint.pilot, 32)
-          .rotate([-90, 0, 0])
-          .translate([x, r - joint.rimWidth - 1, plate + screw])
-          .rotate([0, 0, turn]),
+    const { fit, pocket } = joint;
+    // Profiles use [depth into the ring, height above the plate].
+    const socket = (x: number, width: number, profile: [number, number][]) =>
+      extrude([profile], width + 2 * fit)
+        .rotate([90, 0, -90])
+        .translate([x + width / 2 + fit, r, plate]);
+    const { barb, lip, floor, release } = latch;
+    // Set the lip back from the sloped underside of the barb.
+    const back = barb[1][0] + barb[0][1] - lip - joint.clearance - fit;
+    const sockets = union([
+      ...[-key.x, key.x].map((x) =>
+        socket(x, key.width, [
+          [-1, key.low - fit],
+          [pocket, key.low - fit],
+          [pocket, key.high + fit],
+          [-1, key.high + fit],
+        ]),
       ),
-    );
+      socket(0, latch.width, [
+        [-1, lip - 0.3],
+        [0, lip - 0.3],
+        [0.3, lip],
+        [back, lip],
+        [back + lip - floor, floor],
+        [pocket, floor],
+        [pocket, barb[0][2] + release + 2 * fit],
+        [-1, barb[0][2] + release + 2 * fit],
+      ]),
+    ]);
     return block(r, joint.rimHeight + 1, plate - 1)
       .subtract(block(r - joint.rimWidth, joint.rimHeight + 4, plate - 2))
-      .subtract(union(holes));
+      .subtract(
+        union([0, 90, 180, 270].map((turn) => sockets.rotate([0, 0, turn]))),
+      );
   }
   const slab = block(outer, plate, 0);
   const slots = [-mountSpacing / 2, mountSpacing / 2].map((x) =>
@@ -50,12 +76,12 @@ export async function buildFrame() {
       ]),
     ]),
   );
-  const wall = slab.subtract(union(slots)).add(rim(joint.rear));
+  const wall = slab.subtract(union(slots)).add(rim());
   // The post stops one LED stack short of the emitter plane.
   const post = lid(0) - stackDepth;
   const w = ledSpec.channelWidth;
   const cover = slab
-    .add(rim(joint.front))
+    .add(rim())
     .add(rod(4, post + 1, 0, 0, plate - 1))
     .subtract(rod(2.5, post + 1, 0, 0, plate))
     .subtract(

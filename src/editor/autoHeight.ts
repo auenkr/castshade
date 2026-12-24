@@ -1,4 +1,4 @@
-import { design, isDark, lit, N, type Design, type Side } from "./geometry.ts";
+import { design, isDark, lit, N, type Design } from "./geometry.ts";
 import { excludedWidth } from "./simulator.ts";
 import { ledSpec } from "./led.ts";
 import { spread } from "./lighting.ts";
@@ -12,21 +12,18 @@ export function rankDesigns(
   threshold: number,
   invert: boolean,
   diameter: number,
-  sides?: Side[],
-  fixed?: number, // keep other printed sides usable when one changes
 ) {
   const candidates: { box: Design; score: number }[] = [];
   const half = excludedWidth(maxLedHeight) / 2;
   const sharpest = spread(diameter / 2, maxLedHeight);
   let failure: unknown;
   for (let height = maxLedHeight; height >= 60; height -= 6) {
-    if (fixed && height !== fixed) continue;
     // Keep the entire light circle inside the nominal half-intensity cone.
     if (diameter / 2 > height * Math.tan((ledSpec.halfAngle * Math.PI) / 180))
       continue;
     let box: Design;
     try {
-      box = design(pixels, threshold, invert, height, diameter, sides);
+      box = design(pixels, threshold, invert, height, diameter);
     } catch (error) {
       failure ??= error;
       continue;
@@ -54,6 +51,6 @@ export function rankDesigns(
       (0.01 * sharpest) / spread(diameter / 2, height);
     candidates.push({ box, score });
   }
-  if (!candidates.length) throw failure ?? Error("No LED position fits.");
+  if (!candidates.length) throw failure;
   return candidates.sort((a, b) => b.score - a.score);
 }

@@ -9,11 +9,12 @@ import {
   axes,
   design,
   joint,
+  latch,
   lid,
   N,
   names,
-  outer,
   plate,
+  R,
 } from "../src/editor/geometry.ts";
 import { assembly, parts, partNames } from "../src/editor/model.ts";
 
@@ -46,7 +47,7 @@ for (const [height, diameter] of [
   [60, 320],
   [90, 750],
 ]) {
-  test(`joints at ${height} mm: parts clear, sides lift out alone, screws line up`, () => {
+  test(`joints at ${height} mm: parts clear, latches hold, sides lift out alone`, () => {
     const built = assembly(
       parts(design(art, 128, false, height, diameter)),
       height,
@@ -68,38 +69,67 @@ for (const [height, diameter] of [
         solids.filter((_, i) => i !== side + 2),
       );
       const panel = solids[side + 2];
-      // Pull straight out with everything else still assembled.
-      for (const out of [0.05, 0.5, 1, 2, 4, 8, 20])
-        assert.ok(
-          overlap(panel.translate([nx * out, ny * out, 0]), others) < 1e-3,
-          `${names[side]} is trapped`,
-        );
-      // Pushing in or toward either end meets the frame within the clearance.
+      const place = (m: Manifold) =>
+        m.rotate([0, 0, (Math.atan2(ny, nx) * 180) / Math.PI]);
+      const box = (x: number, y: number, z: number) =>
+        wasm.Manifold.cube([x, y, z], true);
+      // The barbs at the rear and front, without the side they grow from.
+      const barbs = [
+        [plate, 1],
+        [lid(height), -1],
+      ].map(([from, away]) => ({
+        away,
+        part: panel.intersect(
+          place(box(4, 9, 3.2).translate([R - 2.01, 0, from + 1.6 * away])),
+        ),
+      }));
+      const rest = panel.subtract(
+        wasm.Manifold.union(barbs.map((b) => b.part)),
+      );
+      const pull = (m: Manifold, out: number) =>
+        overlap(m.translate([nx * out, ny * out, 0]), others);
+      for (const { part } of barbs) {
+        assert.ok(part.volume() > 40);
+        // Each latch has little play and blocks the way out by itself.
+        assert.ok(pull(part, 0.3) > 0.1, `${names[side]} latch is loose`);
+        assert.ok(pull(part, 1) > 1, `${names[side]} latch does not hold`);
+      }
+      // Pull straight out with everything else still assembled and only the
+      // barbs pushed aside, by less than the width of the slit.
+      assert.ok(latch.release < latch.slit);
+      const released = [
+        rest,
+        ...barbs.map((b) => b.part.translate([0, 0, b.away * latch.release])),
+      ];
+      for (const out of [0, 0.05, 0.5, 1, 1.5, 2, 3, 4, 8, 20])
+        for (const part of released)
+          assert.ok(pull(part, out) < 1e-3, `${names[side]} is trapped`);
+      // Any other push meets the frame within the clearance.
       const slack = joint.clearance + 0.05;
+      const sideways = joint.fit + 0.05;
       for (const [x, y, z] of [
         [-nx * slack, -ny * slack, 0],
         [0, 0, slack],
         [0, 0, -slack],
+        [ny * sideways, nx * sideways, 0],
+        [-ny * sideways, -nx * sideways, 0],
       ])
         assert.ok(overlap(panel.translate([x, y, z]), others) > 0.1);
-      for (const x of [-joint.screwX, joint.screwX])
-        for (const z of [plate + joint.rear, lid(height) - joint.front]) {
-          const place = (m: Manifold, depth: number) =>
-            m
-              .rotate([0, 90, 0])
-              .translate([outer - depth, 0, 0])
-              .rotate([0, 0, (Math.atan2(ny, nx) * 180) / Math.PI])
-              .translate([ny * x, -nx * x, z]);
-          const rod = (r: number, depth: number, length: number) =>
-            place(wasm.Manifold.cylinder(length, r, r, 48), depth);
-          // M2 x 6: free through the side, biting only in the frame.
-          assert.ok(overlap(rod(1, 5.9, 5.9), panel) < 1e-3, "side hole");
-          assert.ok(overlap(rod(0.8, 5.9, 5.9), others) < 1e-3, "pilot");
-          assert.ok(overlap(rod(1, 5.9, 3.8), others) > 2, "thread");
-          // Conical head up to 3.8 mm wide sits below the outside face.
-          const head = place(wasm.Manifold.cylinder(0.9, 1, 1.9, 48), 0.95);
-          assert.ok(overlap(head, panel) < 1e-3, "countersink");
-        }
+      // The ring behind every socket is unbroken, so no light leaks out.
+      const depth = joint.rimWidth - joint.pocket - 0.02;
+      for (const z of [
+        plate + joint.rimHeight / 2,
+        lid(height) - joint.rimHeight / 2,
+      ]) {
+        const back = place(
+          box(depth, 46, joint.rimHeight - 0.02).translate([
+            R - joint.clearance - joint.rimWidth + 0.01 + depth / 2,
+            0,
+            z,
+          ]),
+        );
+        assert.ok(Math.abs(overlap(back, others) - back.volume()) < 0.01);
+      }
     });
   });
 }

@@ -65,7 +65,7 @@ test("the registration rim clears the panels and stays inside the existing block
   const part = reloaded();
   const bounds = new T.Box3().setFromObject(part);
   assert.equal(bounds.max.x, outer);
-  assert.ok(Math.abs(bounds.max.z - 10.4) < 1e-5);
+  assert.ok(Math.abs(bounds.max.z - plate - joint.rimHeight) < 1e-5);
   const radius = R - joint.clearance;
   for (const side of [-1, 1])
     for (const vertical of [true, false]) {
@@ -74,7 +74,7 @@ test("the registration rim clears the panels and stays inside the existing block
           new T.Vector3(
             vertical ? 1.3 : r * side,
             vertical ? r * side : 1.3,
-            12,
+            20,
           ),
           new T.Vector3(0, 0, -1),
         ).intersectObject(part, false)[0].point.z;
@@ -91,6 +91,7 @@ test("the registration rim clears the panels and stays inside the existing block
 test("example downloads contain the current wall plate", () => {
   const plate = readFileSync("example/Wall-plate.stl");
   assert.equal(plate.length, 84 + 50 * plate.readUInt32LE(80));
+  assert.equal(plate.readUInt32LE(80), wallPlate.index.length / 3);
   for (const name of ["Castshade", "Throne"]) {
     const files = unzipSync(readFileSync(`example/${name}.zip`));
     assert.equal(

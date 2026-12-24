@@ -1,7 +1,7 @@
 import { penumbra, wallRGB } from "./lighting";
 import { projectionIssue } from "./validation";
 import { rankDesigns, maxLedHeight } from "./autoHeight";
-import { projectionLimits, type Side } from "./geometry";
+import { projectionLimits } from "./geometry";
 import { parts, assembly, type PackedMesh } from "./model";
 import { simulate, compare, HD } from "./simulator";
 
@@ -10,8 +10,6 @@ export type Request = {
   threshold: number;
   invert: boolean;
   diameter: number;
-  sides?: Side[];
-  height?: number;
   previewOnly?: boolean;
 };
 export type Response =
@@ -37,23 +35,9 @@ function renderShadow(detail: Uint8Array, height: number, diameter: number) {
   }
   return shadow;
 }
-function selectBox({
-  pixels,
-  threshold,
-  invert,
-  diameter,
-  sides,
-  height,
-}: Request) {
+function selectBox({ pixels, threshold, invert, diameter }: Request) {
   self.postMessage({ stage: "Optimizing LED position…" });
-  const ranked = rankDesigns(
-    pixels,
-    threshold,
-    invert,
-    diameter,
-    sides,
-    height,
-  );
+  const ranked = rankDesigns(pixels, threshold, invert, diameter);
   self.postMessage({ stage: "Checking printable parts and shadow…" });
   let failure: unknown;
   for (const { box } of ranked) {

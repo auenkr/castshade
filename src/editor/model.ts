@@ -108,17 +108,12 @@ export function boxDimensions(height: number) {
   return `${2 * outer} × ${2 * outer} × ${(lid(height) + plate).toFixed(1)} mm`;
 }
 
-// `order` holds the marked number of the side in each position.
-export function guide(
-  height: number,
-  diameter: number,
-  order: number[] = [0, 1, 2, 3],
-) {
+export function guide(height: number, diameter: number) {
   return `Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
-1. Print six parts in mm as supplied (rims up, sides with the countersinks down) using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin features and sloped cuts in your slicer. The wall plate and front cover fit every design. The four sides fit any design with the same ${height} mm LED distance.
+1. Print six parts in mm as supplied (rims up, sides with the pegs up) using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin features and sloped cuts in your slicer. The wall plate and front cover fit every design. The four sides fit any design with the same ${height} mm LED distance.
 
-2. You need 16 countersunk M2 × 6 mm self-tapping screws for plastic, four per side. No glue holds the box together. Test one screw in a rim first. If it splits the plastic, open the hole to 1.8 mm.
+2. The box joins by shape alone, with no screws or glue. Each side has four square keys that carry the load and a springy latch at each end. PETG flexes better than PLA for the latches. Clear any stringing from the two slits at each end of a side, then test one side in the wall plate before printing the rest.
 
 3. Print Wall template.svg at 100% and verify its 20 mm scale. Use two level pan-head screws ${mountSpacing} mm apart with anchors appropriate to the wall and load. Check for hidden utilities before drilling. Use 3.5–4 mm shanks and 7–8.5 mm heads. Start with ${(plate + 0.2).toFixed(1)} mm under each head and adjust for a snug fit. Fit the lower Ø${mount.entry} mm openings over the heads and slide down ${mount.travel} mm into the ${mount.slot} mm slots.
 
@@ -126,9 +121,9 @@ export function guide(
 
 Feed two fine insulated leads (each ≤0.6 mm OD) through the ${(lid(height) - height - stackDepth).toFixed(2)} mm post on the front cover, then along the 2 × 1.2 mm groove and under the rim to the top edge. Glue only the PCB to the post. The LED lens must face the wall, ${height} mm from it. Keep glue off the lens and provide strain relief.
 
-5. Dots on the inside of each side give its number. Looking at the wall, fit ${names.map((name, i) => `${name}: side ${order[i] + 1}`).join(", ")}. The countersinks face out and the two holes nearer an edge go against the wall plate. Hold each side against both rims and start all four screws before tightening them. Tighten until snug. Overtightening strips the plastic.
+5. Dots on the inside of each side give its number. Looking at the wall, fit ${names.map((name, i) => `${name}: side ${i + 1}`).join(", ")}. The end with the dots goes against the front cover. Line up the pegs with the sockets in the wall plate and front cover, then press each end straight in until it clicks. Fit all four sides before hanging the box.
 
-6. To change the shadow, remove four screws, swap or replace that side and refit the screws. The other sides stay in place. Sides made for a different LED distance do not fit.`;
+6. To take a side off, slide a thin flat screwdriver into the slit beside the front cover and twist gently to push the springy strip away from the cover. Lift that end, then do the same beside the wall plate. The other sides stay in place. Sides made for a different LED distance do not fit.`;
 }
 export function archive(items: ReturnType<typeof parts>, instructions: string) {
   const files: Record<string, Uint8Array> = {

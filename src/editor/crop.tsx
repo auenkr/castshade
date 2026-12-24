@@ -93,7 +93,6 @@ type Props = {
   file: Source;
   initial: Crop;
   diameter: number;
-  customSides: boolean;
   initialHeight: number;
   onCancel: () => void;
   led: string;
@@ -105,7 +104,6 @@ export function CropDialog({
   file,
   initial,
   diameter,
-  customSides,
   initialHeight,
   onCancel,
   onApply,
@@ -455,12 +453,6 @@ export function CropDialog({
           />
         </div>
       </div>
-      {customSides && (
-        <p className="cropNote">
-          This preview shows the main image only. Your side changes are applied
-          again after you generate.
-        </p>
-      )}
       <p className="cropNote">
         About {Math.round(area).toLocaleString("en-US")} cm² is usable. The
         striped center ({hidden.toFixed(1)} × {hidden.toFixed(1)} cm) is

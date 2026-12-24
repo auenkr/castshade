@@ -124,71 +124,11 @@ try {
       .getAttribute("aria-pressed"),
     "true",
   );
-  // Swap two printed sides, then give one side its own image.
-  const sideAt = (name) => p.locator("aside").getByLabel(name, { exact: true });
-  const wallMask = () =>
-    p.locator(".wall canvas").evaluate((el) => el.toDataURL());
-  const beforeSwap = await wallMask();
-  await sideAt("Top").selectOption({ label: "Side 2" });
-  await verified.waitFor({ state: "hidden" });
-  await verified.waitFor();
-  assert.equal(await sideAt("Right").inputValue(), "0");
-  assert.notEqual(await wallMask(), beforeSwap);
-  const swapped = await save("swapped");
-  assert.deepEqual(swapped["Top.stl"], original["Right.stl"]);
-  assert.deepEqual(swapped["Right.stl"], original["Top.stl"]);
-  for (const same of ["Bottom", "Left", "Wall plate", "Front cover"])
-    assert.deepEqual(swapped[same + ".stl"], original[same + ".stl"]);
-  assert.match(
-    new TextDecoder().decode(swapped["Assembly.txt"]),
-    /Top: side 2, Right: side 1/,
-  );
-  await p.getByTitle("Restore original sides").click();
-  await verified.waitFor({ state: "hidden" });
-  await verified.waitFor();
-  assert.equal(await wallMask(), beforeSwap);
-  const picker = p.waitForEvent("filechooser");
-  await p.getByRole("button", { name: "Change image on left side" }).click();
-  await (
-    await picker
-  ).setFiles({
-    name: "bar.svg",
-    mimeType: "image/svg+xml",
-    buffer: Buffer.from(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect x="8" y="44" width="30" height="12"/></svg>',
-    ),
-  });
-  await p.getByRole("option", { name: "Side 4 · bar.svg" }).first().waitFor({
-    state: "attached",
-  });
-  await verified.waitFor();
-  await p.screenshot({ path: join(dir, "sides.png") });
-  const mixed = await save("mixed");
-  assert.notDeepEqual(mixed["Left.stl"], original["Left.stl"]);
-  for (const same of ["Top", "Right", "Bottom"])
-    assert.deepEqual(mixed[same + ".stl"], original[same + ".stl"]);
-  // At 52 cm the mixed sides use a shorter box than the original image would.
-  // Restoring must keep that depth, so that printed sides still fit.
+  assert.match(instructions, /until it clicks/);
+  assert.doesNotMatch(instructions, /M2/);
   const diameter = p.locator(
     'aside [aria-label="Projection diameter"] [role=slider]',
   );
-  const setDiameter = async (cm) => {
-    const from = Number(await diameter.getAttribute("aria-valuenow"));
-    for (let i = 0; i < Math.abs(cm - from); i++)
-      await diameter.press(cm < from ? "ArrowLeft" : "ArrowRight");
-    assert.equal(await diameter.getAttribute("aria-valuenow"), String(cm));
-    await verified.waitFor();
-  };
-  const depth = async () =>
-    (await p.locator("aside").innerText()).match(/Box depth ([\d.]+) mm/)[1];
-  await setDiameter(52);
-  const held = await depth();
-  assert.equal(held, "95.4");
-  await p.getByTitle("Restore original sides").click();
-  await verified.waitFor({ state: "hidden" });
-  await verified.waitFor();
-  assert.equal(await depth(), held);
-  await setDiameter(75);
   await p.getByRole("button", { name: "Rose LED" }).click();
   await saveProjection("Rose");
   await p.getByRole("button", { name: "White LED", exact: true }).click();

@@ -25,7 +25,7 @@ test("reject uniform art, hidden art and dimensions outside the calibrated range
   assert.throws(() => design(center, 128, false, 72, 480));
   assert.throws(() => design(white, 128, false, 20, 20));
 });
-test("join diagonal contacts and both screw bands without wrapping across edges", () => {
+test("join diagonal contacts and both end bands without wrapping across edges", () => {
   const cells = new Uint8Array(cols * 20);
   cells.fill(1, 0, cols);
   cells.fill(1, -cols);
@@ -67,7 +67,7 @@ test("direction, scale and supported extremes", () => {
       const objects = assembly(parts(d), height, false);
       const bounds = objects.map((obj) => new T.Box3().setFromObject(obj));
       const near = (v: number, w: number) => assert.ok(Math.abs(v - w) < 1e-4);
-      near(bounds[1].min.z, height + 1);
+      near(bounds[1].min.z, lid(height) - joint.rimHeight);
       near(bounds[1].max.z, lid(height) + plate);
       for (const box of bounds.slice(2)) {
         near(box.min.z, plate + joint.clearance);

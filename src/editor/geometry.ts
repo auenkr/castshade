@@ -11,18 +11,38 @@ export const R = 28,
   maxDiameterCM = 90,
   mountSpacing = 32,
   N = 800;
-// Screwed joints shared by the sides, wall plate and front cover.
+// Push-fit joints shared by the sides, wall plate and front cover. Heights run
+// from the inside face of the plate or cover, depths from the inside face of a
+// side. Both ends of a side use the same shapes.
 export const joint = {
   clearance: 0.1, // per face at the miters, both ends and the rims
-  rimHeight: 8,
+  fit: 0.15, // around each key and latch
+  rimHeight: 10,
   rimWidth: 4.5,
-  screwX: 16,
-  rear: 2.7, // screw axis from the wall plate and from the front cover
-  front: 4.5,
-  pilot: 0.85,
-  hole: 1.15,
-  head: 2.1,
-  sink: 0.95,
+  pocket: 3.5, // depth of the closed sockets in the rim
+  dots: 7,
+} as const;
+// Two rigid keys per end carry every load in the plane of the side.
+export const key = { x: 19, width: 8, low: 5, high: 8, length: 3.2 } as const;
+// A strip between two slits flexes away from the plate or cover until its barb
+// drops behind a lip. It only has to stop the side from falling outward.
+export const latch = {
+  half: 20, // half the free length of the strip, which runs under the keys
+  low: 1,
+  high: 3.2,
+  slit: 1,
+  width: 8,
+  // Barb outline as [depth, low, high]. Both slopes are printable.
+  barb: [
+    [0, 1.3, 3],
+    [1, 1.3, 3],
+    [1.6, 0.7, 3],
+    [1.9, 0.7, 3],
+    [3.1, 1.4, 2.8],
+  ],
+  lip: 1.15,
+  floor: 0.4,
+  release: 0.6, // travel that frees the barb
 } as const;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [
@@ -34,15 +54,13 @@ export const axes = [
 export type Panel = {
   cells: Uint8Array;
   stops: number[];
-  side: number; // number marked on the part, not where it is installed
+  side: number;
   bridges: number;
 };
-// Artwork for the panel in each position when sides are swapped or replaced.
-export type Side = { id: number; pixels: Uint8ClampedArray };
 export type Design = { height: number; diameter: number; panels: Panel[] };
 export const lid = (height: number) => height + 9;
 
-// Keep the two screw bands and join islands on each individual flat print.
+// Keep the two end bands and join islands on each individual flat print.
 // No mandatory corner rails, which would draw an X across the image.
 export function connect(cells: Uint8Array) {
   let bridges = 0;
@@ -181,7 +199,6 @@ export function design(
   invert: boolean,
   height: number,
   diameter: number,
-  sides?: Side[],
 ): Design {
   if (
     height < 60 ||
@@ -202,7 +219,6 @@ export function design(
     open = 0;
   const panels = axes.map(([nx, ny], side) => {
     const cells = new Uint8Array(cols * (rows + 2)).fill(1);
-    const source = sides?.[side].pixels ?? pixels;
     for (let y = 1; y <= rows; y++) {
       for (let x = 0; x < cols; x++) {
         const z =
@@ -214,7 +230,7 @@ export function design(
 
         const i =
           4 * (Math.floor((0.5 - v) * N) * N + Math.floor((0.5 + u) * N));
-        if (isDark(source, i, threshold, invert)) dark++;
+        if (isDark(pixels, i, threshold, invert)) dark++;
         else {
           open++;
           cells[y * cols + x] = 0;
@@ -225,7 +241,7 @@ export function design(
     return {
       cells,
       stops,
-      side: sides?.[side].id ?? side,
+      side,
       bridges: braces + connect(cells),
     };
   });
@@ -404,29 +420,35 @@ function removeSlivers(
   }
   return true;
 }
-// Give each circle its own starting angle. Points on shared rows would leave
-// flat triangles between the holes.
-function circle(x: number, y: number, r: number, n = 32) {
+// Holes run clockwise, like the openings in the artwork.
+function circle(x: number, y: number, r: number, n = 16) {
   const phase = 0.037 + ((x * 0.013 + y * 0.0071) % 0.11);
   return Array.from({ length: n }, (_, i) => {
     const a = phase - (2 * Math.PI * i) / n;
     return new Vector2(x + r * Math.cos(a), y + r * Math.sin(a));
   });
 }
+function rectangle(x: number, half: number, a: number, b: number) {
+  const [low, high] = a < b ? [a, b] : [b, a];
+  return [
+    new Vector2(x - half, low),
+    new Vector2(x - half, high),
+    new Vector2(x + half, high),
+    new Vector2(x + half, low),
+  ];
+}
 // Both skins share the same contour indexing. Scale every aperture about
 // the emitter, keeping the outside surface flush against the print bed.
 export function panelMesh(panel: Panel, height: number) {
   const loops = contours(panel, height);
   const top = lid(height) - plate;
-  const { clearance, screwX, rear, front, hole, head, sink } = joint;
-  const screws = [-screwX, screwX].flatMap((x) => [
-    [x, rear],
-    [x, top - front],
-  ]);
+  const { clearance } = joint;
+  // Measure up from the wall plate or down from the front cover.
+  const ends = [(y: number) => y, (y: number) => top - y];
   // One to four dots identify the side. The cover hides them in use.
   const dots = Array.from({ length: panel.side + 1 }, (_, i) => [
     3 * (i - panel.side / 2),
-    top - front,
+    top - joint.dots,
   ]);
   const points: number[] = [],
     faces: number[] = [];
@@ -462,9 +484,9 @@ export function panelMesh(panel: Panel, height: number) {
   const [outside, inside] = [outer / R, 1].map((scale) =>
     loops.map((loop) =>
       add(
-        loop.map((v) => {
+        loop.flatMap((v, i) => {
           const x = v.x * scale;
-          return new Vector2(
+          const point = new Vector2(
             Math.abs(v.x) === R ? x - Math.sign(x) * clearance : x,
             v.y === plate
               ? clearance
@@ -472,26 +494,69 @@ export function panelMesh(panel: Panel, height: number) {
                 ? top - clearance
                 : height + (v.y - height) * scale - plate,
           );
+          const next = loop[(i + 1) % loop.length];
+          if (next.y !== v.y || (v.y !== plate && v.y !== lid(height)))
+            return [point];
+          // Set the latch strip back from this end of the side.
+          const turn = Math.sign(next.x - v.x) * latch.half;
+          const recess = ends[v.y === plate ? 0 : 1](latch.low);
+          return [
+            point,
+            new Vector2(-turn, point.y),
+            new Vector2(-turn, recess),
+            new Vector2(turn, recess),
+            new Vector2(turn, point.y),
+          ];
         }),
         scale === 1 ? thickness : 0,
       ),
     ),
   );
   outside.forEach((ring, i) => walls(ring, inside[i]));
-  for (const [x, y] of screws) {
-    const rings = [
-      add(circle(x, y, head), 0),
-      add(circle(x, y, hole), sink),
-      add(circle(x, y, hole), thickness),
-    ];
+  // Grow a solid post from the inside face through each [depth, outline].
+  function post(levels: [number, Vector2[]][]) {
+    const rings = levels.map(([depth, ring]) => add(ring, thickness + depth));
+    inside.push(rings[0]);
+    rings.slice(1).forEach((ring, i) => walls(ring, rings[i]));
+    surface([rings.at(-1)!.toReversed()], true);
+  }
+  for (const end of ends) {
+    const slit = rectangle(
+      0,
+      latch.half,
+      end(latch.high),
+      end(latch.high + latch.slit),
+    );
+    const rings = [add(slit, 0), add(slit, thickness)];
     walls(rings[0], rings[1]);
-    walls(rings[1], rings[2]);
     outside.push(rings[0]);
-    inside.push(rings[2]);
+    inside.push(rings[1]);
+    post(
+      latch.barb.map(([depth, low, high]) => [
+        depth,
+        rectangle(0, latch.width / 2, end(low), end(high)),
+      ]),
+    );
+    for (const x of [-key.x, key.x])
+      post(
+        [
+          [0, 0],
+          [key.length - 0.6, 0],
+          [key.length, 0.4],
+        ].map(([depth, taper]) => [
+          depth,
+          rectangle(
+            x,
+            key.width / 2 - taper,
+            end(key.low + taper),
+            end(key.high - taper),
+          ),
+        ]),
+      );
   }
   for (const [x, y] of dots) {
-    const floor = add(circle(x, y, 0.8, 16), thickness - 0.6);
-    const rim = add(circle(x, y, 0.8, 16), thickness);
+    const floor = add(circle(x, y, 0.8), thickness - 0.6);
+    const rim = add(circle(x, y, 0.8), thickness);
     walls(floor, rim);
     surface([floor.toReversed()], true);
     inside.push(rim);
@@ -501,7 +566,7 @@ export function panelMesh(panel: Panel, height: number) {
   return { points, faces };
 }
 
-// Both a dark pixel and a light pixel must reach past the rear screw band.
+// Both a dark pixel and a light pixel must reach past the rear end band.
 // Use the far edge of each pixel so this fast bound only rules out settings
 // that cannot work. The actual panel and ray checks still decide acceptance.
 export function projectionLimits(
