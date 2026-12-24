@@ -52,12 +52,12 @@
 <text class="dim" text-anchor="middle" x="513" y="70">101.4 overall</text>
 <text x="646" y="109" text-anchor="end">Wire exit</text>
 <path class="ext" d="M616 174H647V199M616 211H631M616 250H635V226"/>
-<g text-anchor="end" class="fine"><text x="610" y="178">Ø8 × 7.25 post · Ø5 bore</text>
+<g text-anchor="end" class="fine"><text x="610" y="178">Ø8 × 7.4 post · Ø5 bore</text>
 <text x="610" y="215">Wall-facing 0603 LED</text>
 <text x="610" y="254">Ø10 × 1 carrier PCB</text></g>
 <path class="ext" d="M631 226V363M361 332V363"/>
 <path class="line" d="M361 353H631"/>
-<text class="dim" x="496" y="345" text-anchor="middle">90 to LED lens</text>
+<text class="dim" x="496" y="345" text-anchor="middle">90 to light center</text>
 <path d="M23 385H697" stroke="#c3d4df"/>
 <text x="360" y="410" text-anchor="middle" class="note">Wall plate 2.4 + span for sides 96.6 + front cover 2.4 = 101.4 mm · Sides 2 thick, click in without screws</text>
 </svg>

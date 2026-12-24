@@ -14,6 +14,7 @@ import {
   panelMesh,
   plate,
   type Design,
+  joint,
 } from "./geometry.ts";
 
 export function validateMesh(g: T.BufferGeometry) {
@@ -111,7 +112,7 @@ export function boxDimensions(height: number) {
 export function guide(height: number, diameter: number) {
   return `Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
-1. Print six parts in mm as supplied (rims up, sides with the pegs up) using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin features and sloped cuts in your slicer. The wall plate and front cover fit every design. The four sides fit any design with the same ${height} mm LED distance.
+1. Print six parts in mm as supplied (rims up, sides with the pegs up) using matte black filament. Lighter colors let stray light into the shadow. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin features and sloped cuts in your slicer. The wall plate and front cover fit every design. The four sides fit any design with the same ${height} mm LED distance.
 
 2. The box joins by shape alone, with no screws or glue. Each side has four square keys that carry the load and a springy latch at each end. PETG flexes better than PLA for the latches. Clear any stringing from the two slits at each end of a side, then test one side in the wall plate before printing the rest.
 
@@ -119,7 +120,7 @@ export function guide(height: number, diameter: number) {
 
 4. Use one ${ledSpec.part} white LED on a separate Ø10 × 1 mm round PCB with rear contacts inside the Ø5 mm bore. Use the manufacturer footprint (two 0.8 × 0.8 mm pads with 0.85 mm gap). Center the LED horizontally, long axis left to right. Solder the LED and leads before mounting. Use an external regulated 20 mA constant-current LED driver with suitable voltage compliance (3.3 V typical, 4 V maximum forward drop at 20 mA). Observe polarity. Never connect directly to 5 V or mains.
 
-Feed two fine insulated leads (each ≤0.6 mm OD) through the ${(lid(height) - height - stackDepth).toFixed(2)} mm post on the front cover, then along the 2 × 1.2 mm groove and under the rim to the top edge. Glue only the PCB to the post. The LED lens must face the wall, ${height} mm from it. Keep glue off the lens and provide strain relief.
+Feed two fine insulated leads (each ≤0.6 mm OD) through the ${(lid(height) - height - stackDepth).toFixed(2)} mm post on the front cover, then along the 2 × 1.2 mm groove and under the rim to the top edge. Glue only the PCB to the post. The LED lens must face the wall. Its position decides how sharp and complete the outer shadow is, so check it before the glue sets: lay a straight edge across the rim of the front cover, and the front of the lens should sit ${(joint.rimHeight - lid(0) - ledSpec.lightCenter).toFixed(2)} mm below it. Up to 0.15 mm closer to the straight edge is fine. If it sits any deeper, add a thin paper shim under the board, because a deep LED cuts off the outer shadow. If it sits too high, sand the end of the post. Keep glue off the lens and provide strain relief.
 
 5. Dots on the inside of each side give its number. Looking at the wall, fit ${names.map((name, i) => `${name}: side ${i + 1}`).join(", ")}. The end with the dots goes against the front cover. Line up the pegs with the sockets in the wall plate and front cover, then press each end straight in until it clicks. Fit all four sides before hanging the box.
 
@@ -199,6 +200,7 @@ export function ledAssembly(height: number, color: string) {
     group.add(mesh);
     return mesh;
   }
+  const front = height - spec.lightCenter;
   const lensDepth = spec.depth - spec.base;
   add(
     spec.part,
@@ -206,7 +208,7 @@ export function ledAssembly(height: number, color: string) {
     new T.MeshBasicMaterial({ color }),
     0,
     0,
-    height + lensDepth / 2,
+    front + lensDepth / 2,
   );
   add(
     "Substrate",
@@ -214,7 +216,7 @@ export function ledAssembly(height: number, color: string) {
     new T.MeshStandardMaterial({ color: 0xe6dfcb }),
     0,
     0,
-    height + spec.depth - spec.base / 2,
+    front + spec.depth - spec.base / 2,
   );
   add(
     "Carrier",
@@ -227,7 +229,7 @@ export function ledAssembly(height: number, color: string) {
     new T.MeshStandardMaterial({ color: 0x286956 }),
     0,
     0,
-    height + spec.depth + spec.boardDepth / 2,
+    front + spec.depth + spec.boardDepth / 2,
   ).rotation.x = Math.PI / 2;
   for (const sign of [-1, 1]) {
     const x = sign * 0.45;

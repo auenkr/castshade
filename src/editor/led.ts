@@ -8,6 +8,9 @@ export const ledSpec = {
   base: 0.25,
   lensWidth: 1.1,
   halfAngle: 80,
+  // The lens also glows from its sides, so at low angles the light seems to
+  // come from behind its front face. tests/lightTrace.ts supports this value.
+  lightCenter: 0.15,
   candela: 0.25,
   currentMA: 20,
   // Design choices for the separate carrier and power leads (mm).
@@ -16,7 +19,9 @@ export const ledSpec = {
   channelWidth: 2,
   channelDepth: 1.2,
 } as const;
-export const stackDepth = ledSpec.depth + ledSpec.boardDepth;
+// From the light center to the back of the carrier board.
+export const stackDepth =
+  ledSpec.depth + ledSpec.boardDepth - ledSpec.lightCenter;
 
 // Relative intensity sampled every 5° from the spatial distribution plot.
 // Approximate rotational symmetry about the normal pointing toward the wall.

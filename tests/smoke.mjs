@@ -116,7 +116,7 @@ try {
   const original = await save("sample");
   const instructions = new TextDecoder().decode(original["Assembly.txt"]);
   assert.match(instructions, /Kingbright APT1608QWF\/D/);
-  assert.match(instructions, /7.25 mm post/);
+  assert.match(instructions, /7.40 mm post/);
   assert.match(instructions, /20 mA/);
   assert.equal(
     await p

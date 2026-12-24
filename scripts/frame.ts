@@ -77,7 +77,7 @@ export async function buildFrame() {
     ]),
   );
   const wall = slab.subtract(union(slots)).add(rim());
-  // The post stops one LED stack short of the emitter plane.
+  // The post holds the light center in the emitter plane.
   const post = lid(0) - stackDepth;
   const w = ledSpec.channelWidth;
   const cover = slab

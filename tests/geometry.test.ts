@@ -248,7 +248,8 @@ test("compact box fits the projected circle and keeps the post out of the apertu
   const board = new T.Box3().setFromObject(
     electronics.getObjectByName("Carrier")!,
   );
-  assert.equal(lens.min.z, d.height);
+  const front = d.height - ledSpec.lightCenter;
+  assert.ok(Math.abs(lens.min.z - front) < 1e-9);
   // The carrier rests on the end of the post, around its bore.
   for (const [x, clear] of [
     [3.2, 0],
@@ -264,7 +265,7 @@ test("compact box fits the projected circle and keeps the post out of the apertu
         1e-4,
     );
   }
-  assert.equal(new T.Box3().setFromObject(electronics).min.z, d.height);
+  assert.equal(new T.Box3().setFromObject(electronics).min.z, lens.min.z);
   // Measure the printed recess from the wall, both on and off the cable path.
   for (const [x, y, depth] of [
     [0, 1, 1.2],

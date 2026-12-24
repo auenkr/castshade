@@ -57,7 +57,7 @@ The table treats the ends of each side as rigidly held. In the real joint, a 5 N
 
 In a plane-stress model with E = 2 GPa, each 40 mm latch strip bends 0.45 mm with about 5 N and 1.1% strain. That resists an outward pull of roughly 10 N per latch, assuming a friction coefficient of 0.3. Print settings and material change this a lot. PETG tolerates repeated flexing better than PLA.
 
-Use one white [Kingbright APT1608QWF/D](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608QWF-D.pdf) facing the wall, with the long axis horizontal. The design assumes a separate round PCB, 10 mm in diameter and 1 mm thick, with rear contacts within the bore. The 7.25 mm post, 1 mm board and 0.75 mm package place the lens 9 mm behind the inside face of the cover. Glue the board to the post. Check your actual stack including solder and glue before final assembly. Use an external 20 mA constant-current driver and keep mains power outside the box. The LED is rated at a typical 250 mcd at 20 mA. A dark room is essential.
+Use one white [Kingbright APT1608QWF/D](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608QWF-D.pdf) facing the wall, with the long axis horizontal. The design assumes a separate round PCB, 10 mm in diameter and 1 mm thick, with rear contacts within the bore. The 7.4 mm post, 1 mm board and 0.75 mm package place the front of the lens 9.15 mm from the inside face of the cover, 0.85 mm below the edge of the ring. Glue the board to the post. Check your actual stack including solder and glue before final assembly. Use an external 20 mA constant-current driver and keep mains power outside the box. The LED is rated at a typical 250 mcd at 20 mA. A dark room is essential.
 
 Open the 3D model and choose **See inside** to inspect the post and LED. **Explode** separates the printable parts. Download [the example ZIP](example/Castshade.zip) or export your design. Both include six STLs in mm and assembly instructions. Supply the LED, carrier PCB, insulated leads, low-voltage driver and wall screws separately.
 
@@ -68,6 +68,26 @@ The wall is at z = 0. For an LED at (0, 0, H) and a target point (x, y, 0), let 
 Each panel prints outside face down. Mitered corners avoid continuous corner posts. The generator adds the braces, then connects loose pieces and the two end bands with bridges. An inline browser worker builds the meshes and simulates the shadow by projecting the assembled triangles from the LED onto a 4096 × 4096 pixel wall. It includes support bridges and the blocked center. The generator traces panel outlines, smooths them with bounded displacement, rounds the corners and triangulates the faces with constrained Delaunay triangulation. Miter and mounting boundaries stay fixed.
 
 The default white simulation uses the typical 20 mA intensity and the angular pattern on page 3 of the Kingbright datasheet. The beam is approximated as rotationally symmetric. Direct illumination uses inverse-square distance and the cosine of wall incidence. Display exposure and rim feathering are visual approximations. The softened mask estimates the emitting area from the 1.1 × 0.8 mm lens face and its 0.5 mm depth. The actual luminous distribution, wall reflectance and scattering can differ. Other colors are preview tints only. Use **4K PNG** to save the square preview. See the [rose LED projection](example/Rose-4K.png). Load the [throne silhouette](public/throne.svg) with `?example=throne` or open its [4K projection](example/Throne-4K.png) and [print files](example/Throne.zip). Image detail near the outer edge is limited by the aperture pitch and oblique rays.
+
+## Does the print match the preview?
+
+[tests/lightTrace.ts](tests/lightTrace.ts) checks this without using any of the simulator's code. It assembles the exported STL files, gives the LED its real lens size and traces light rays to the wall. The datasheet shows far more light at low angles than a flat face can give, so the tracer also lets light leave the sides of the lens. The scores below compare where the wall is more than half shaded in the traced result and in the softened preview, outside the hidden center:
+
+| Zoro / Throne example             | Same shadow area |
+| --------------------------------- | ---------------- |
+| As designed                       | 97% / 96%        |
+| LED 0.15 mm too close to the wall | 94% / 92%        |
+| LED 0.15 mm too far from the wall | 92% / 90%        |
+| LED 0.3 mm too far from the wall  | 80% / 77%        |
+| LED 0.3 mm off center             | 94% / 91%        |
+
+The LED position matters most. The post therefore holds the lens 0.15 mm forward of the calculated light center, and the assembly guide explains how to check it with a straight edge.
+
+Rebuilding the sides from 0.1 mm layers and 0.4 mm lines kept 98–99% of the shadow area. Lines printed 0.05 mm too wide kept 95–96%, and 0.2 mm layers 96–97%.
+
+Use matte black filament. Light that bounces inside the box adds at most 0.2% of the neighboring brightness to the shadow with black (5% reflectance) and 6–7% with white (80%). This leaves out light that glows through thin pale plastic or returns from the room.
+
+These are calculations. They do not cover a warped print, a different LED or the brightness that a camera or eye perceives.
 
 ## Validation and limits
 
