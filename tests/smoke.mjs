@@ -214,7 +214,20 @@ try {
     .waitFor();
   await p.getByRole("button", { name: "Cancel", exact: true }).click();
   assert.equal(await p.locator(".source b").innerText(), "Hanuman.png");
+  const dimensions = p.locator(".boxDimensions");
+  assert.equal(await dimensions.count(), 0);
   await p.getByText("3D model").click();
+  const checkDimensions = async () => {
+    const size = new TextDecoder()
+      .decode(original["Assembly.txt"])
+      .match(/60 × 60 × [\d.]+ mm/)[0];
+    assert.ok((await dimensions.innerText()).includes(size));
+    const button = await p.locator(".expand").boundingBox();
+    const badge = await dimensions.boundingBox();
+    assert.ok(badge.y > button.y + button.height);
+    assert.ok(Math.abs(badge.x + badge.width - button.x - button.width) < 1);
+  };
+  await checkDimensions();
   await p.getByText("See inside").click();
   await p.locator(".model canvas").waitFor();
   await p.getByText("Close box").click();
@@ -240,6 +253,7 @@ try {
     "true",
   );
   await p.setViewportSize({ width: 390, height: 844 });
+  await checkDimensions();
   await upload.setInputFiles(fixture);
   await generate.waitFor();
   await p.getByRole("button", { name: "Silhouette" }).waitFor();

@@ -61,7 +61,7 @@ import {
 } from "./crop";
 import Generator from "./generate.worker.ts?worker&inline";
 import type { Response as GenerationResponse } from "./generate.worker";
-import { unpack, parts, render, download, guide } from "./model";
+import { unpack, parts, render, download, guide, boxDimensions } from "./model";
 
 function Range({
   help,
@@ -603,6 +603,12 @@ export function Editor({ throne }: { throne: boolean }) {
             </div>
           </div>
           {model && <div className="model" ref={view} />}
+          {model && result && (
+            <div className="boxDimensions">
+              <span>Box · Width × Height × Depth</span>
+              {boxDimensions(shownHeight)}
+            </div>
+          )}
           {model && gpu && (
             <p className="notice">Enable WebGL to inspect the mesh.</p>
           )}

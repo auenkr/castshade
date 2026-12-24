@@ -140,8 +140,12 @@ export function unpack(items: PackedMesh[]) {
     return makeMesh(g, i);
   });
 }
+export function boxDimensions(height: number) {
+  return `${2 * outer} × ${2 * outer} × ${(lid(height) + plate).toFixed(1)} mm`;
+}
+
 export function guide(height: number, diameter: number) {
-  return `Wall-mounted shadow box • ${2 * outer} × ${2 * outer} × ${(lid(height) + plate).toFixed(1)} mm. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
+  return `Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
 1. Print seven parts in mm as supplied using opaque matte filament. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin bridges and sloped cuts in your slicer. Keep the four panels labeled as you remove them.
 

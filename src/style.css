@@ -212,6 +212,7 @@ canvas {
 .tabs,
 .tools,
 .expand,
+.boxDimensions,
 .split {
   position: absolute;
   z-index: 2;
@@ -788,4 +789,37 @@ dialog::backdrop {
   box-shadow: 0 6px 22px #0006;
   font-size: 13px;
   line-height: 1.5;
+}
+
+.boxDimensions {
+  top: 76px;
+  right: 24px;
+  padding: 9px 12px;
+  pointer-events: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #f6f6f7;
+}
+.boxDimensions span {
+  display: block;
+  margin-bottom: 3px;
+  color: #bbbabe;
+  font-size: 11px;
+}
+.boxDimensions ~ .validationNote {
+  top: 144px;
+}
+@media (max-width: 740px) {
+  .boxDimensions {
+    top: 56px;
+    right: 10px;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .boxDimensions span {
+    font-size: 10px;
+  }
+  .boxDimensions ~ .validationNote {
+    top: 110px;
+  }
 }
