@@ -71,7 +71,7 @@ export function penumbra(
 }
 
 // Fixed display exposure across LED distances.
-const exposure = (lux: number) => Math.sqrt(1 - Math.exp(-0.17 * lux));
+export const exposure = (lux: number) => Math.sqrt(1 - Math.exp(-0.17 * lux));
 // Brightness of the unshaded wall. The simulated rim of the box already softens
 // the circle, so only the last 3% fades out to meet the wall color.
 export function lightLevel(t: number, height: number, diameter: number) {

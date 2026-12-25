@@ -43,6 +43,15 @@ export function DesignPage({ design }: { design: Design }) {
                 <th scope="row">Shadow</th>
                 <td>{design.diameter} cm across</td>
               </tr>
+              {design.front && (
+                <tr>
+                  <th scope="row">Front</th>
+                  <td>
+                    A picture cut into the cover, lit by the same LED. It needs
+                    some white filament. You can switch it off in the editor.
+                  </td>
+                </tr>
+              )}
               {result && (
                 <>
                   <tr>

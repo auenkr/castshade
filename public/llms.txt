@@ -9,6 +9,7 @@
 - Box size: 120 × 120 mm face, 71.4 to 101.4 mm deep. The box hides a square of up to about 14 cm in the middle of the shadow.
 - Parts: a wall plate, a front cover and four sides. They join with push-fit keys and latches. Two screws 64 mm apart hang the box on the wall.
 - Light: one white Kingbright APT1608QWF/D LED at 20 mA. It sits inside the front cover and faces the wall. Castshade chooses its distance from the wall, from 60 to 90 mm.
+- Front picture: the swordsman design can also show a wanted poster that glows on the front of the box, lit by the same LED. The cover starts with 0.64 mm of white filament and continues in black.
 - Wiring: two thin wires run inside the box and exit behind the wall plate.
 - Printing: matte black filament, 0.4 mm nozzle, 0.08 mm layers, solid fill.
 - Best images: bold silhouettes with clear gaps. Thin lines and low-contrast photos can lose detail.

@@ -7,6 +7,7 @@ import { SettingLabel, thresholdHelp, type Setting } from "./SettingLabel";
 import {
   useLayoutEffect,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -46,12 +47,14 @@ import {
 } from "./analysis";
 import { projectionIssue } from "./validation";
 import { HD, excludedWidth } from "./simulator";
-import { colors, gradient, exportPNG } from "./projection";
+import { colors, gradient, glowGradient, exportPNG } from "./projection";
+import { fronts, pictureURL } from "./fronts";
 import {
   N,
   outer,
   lid,
   plate,
+  front,
   defaultDiameterCM,
   maxDiameterCM,
 } from "./geometry";
@@ -67,7 +70,15 @@ import {
 import Generator from "./generate.worker.ts?worker&inline";
 import type { Response as GenerationResponse } from "./generate.worker";
 import type { Corner } from "./led";
-import { unpack, parts, render, download, guide, boxDimensions } from "./model";
+import {
+  unpack,
+  parts,
+  coverMesh,
+  render,
+  download,
+  guide,
+  boxDimensions,
+} from "./model";
 
 function Range({
   help,
@@ -153,7 +164,23 @@ export function Editor({ design }: { design: Design }) {
   const [verified, commit] = useState<Verified>();
   const { file, image, prepared, mode, crop, threshold, inverse, diameter } =
     choice;
-  const result = verified?.items;
+  // The picture belongs to the catalog design, so an added image gets a plain
+  // front.
+  const [showFront, setShowFront] = useState(true);
+  const [cover, setCover] = useState<{
+    mesh: ReturnType<typeof coverMesh>;
+    picture: HTMLImageElement;
+  }>();
+  const hasFront = !!design.front && file === sample;
+  const picture =
+    showFront && verified?.selection.file === sample ? cover : undefined;
+  const result = useMemo(
+    () =>
+      verified?.items.map((item, i) =>
+        i === 1 && picture ? picture.mesh : item,
+      ),
+    [verified, picture],
+  );
   const shownDiameter = verified?.selection.diameter ?? diameter;
   const shownHeight = verified?.height ?? maxLedHeight;
   const corner = verified?.corner ?? "right";
@@ -186,6 +213,7 @@ export function Editor({ design }: { design: Design }) {
   function reset() {
     propose({ inverse: false, ...(file === sample ? start : uploadStart) });
     setLed(startColor);
+    setShowFront(true);
     Z(100);
     P(false);
     setCutaway(false);
@@ -247,6 +275,22 @@ export function Editor({ design }: { design: Design }) {
     im.src = sample.url;
     return () => {
       im.onload = im.onerror = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (!design.front) return;
+    let active = true;
+    const picture = new Image();
+    picture.src = pictureURL(design.front);
+    Promise.all([fronts[design.front](), picture.decode()])
+      .then(([source]) => {
+        if (active) setCover({ mesh: coverMesh(source.cover), picture });
+      })
+      .catch(() => {
+        if (active) E("Cannot load the front picture. Reload to try again.");
+      });
+    return () => {
+      active = false;
     };
   }, []);
   // Keep the last verified image alive until its replacement passes the
@@ -349,11 +393,11 @@ export function Editor({ design }: { design: Design }) {
   }, [choice, verified]);
   useEffect(
     () => () =>
-      result?.forEach((p) => {
+      verified?.items.forEach((p) => {
         p.geometry.dispose();
         p.material.dispose();
       }),
-    [result],
+    [verified],
   );
   useEffect(() => {
     if (!model || !result) return;
@@ -367,11 +411,12 @@ export function Editor({ design }: { design: Design }) {
         cutaway,
         led,
         corner,
+        picture?.picture,
       );
     } catch {
       G(true);
     }
-  }, [model, result, shownHeight, zoom, split, cutaway, led, corner]);
+  }, [model, result, shownHeight, zoom, split, cutaway, led, corner, picture]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !pending && !dialog.current?.open) F(false);
@@ -380,7 +425,14 @@ export function Editor({ design }: { design: Design }) {
     return () => window.removeEventListener("keydown", key);
   }, [pending]);
   const limits = verified?.limits ?? { minHeight: 60, minDiameter: 32 };
-  const instructions = guide(shownHeight, shownDiameter * 10, corner);
+  const instructions = guide(
+    shownHeight,
+    shownDiameter * 10,
+    corner,
+    !!picture,
+  );
+  // Export must never leave out a front picture that is still loading.
+  const waiting = hasFront && showFront && !cover;
   return (
     <div
       className="app"
@@ -409,7 +461,7 @@ export function Editor({ design }: { design: Design }) {
             <span>Assembly guide</span>
           </button>
           <Button
-            disabled={!result || checking}
+            disabled={!result || checking || waiting}
             onClick={() => result && download(result, instructions)}
             className="h-10 px-5 rounded-lg font-semibold"
           >
@@ -543,6 +595,16 @@ export function Editor({ design }: { design: Design }) {
               <br />
               Other colors are simulated.
             </p>
+            {hasFront && (
+              <div className="row">
+                <SettingLabel label="Front picture" />
+                <Switch
+                  aria-label="Front picture"
+                  checked={showFront}
+                  onCheckedChange={setShowFront}
+                />
+              </div>
+            )}
             <Range
               label="Projection diameter"
               description={`${checking ? "Optimizing LED position…" : result ? `Box depth ${(lid(shownHeight) + plate).toFixed(1)} mm.` : ""} The ${(2 * outer) / 10} cm box spans ${((2 * outer * 10) / diameter).toFixed(1)}% of the light circle. The rim hides ${(excludedWidth(heightMM) / 10).toFixed(1)} cm at the center.${limits.minDiameter > 32 ? ` This crop needs at least ${limits.minDiameter} cm.` : ""}`}
@@ -614,7 +676,18 @@ export function Editor({ design }: { design: Design }) {
                 <canvas ref={draft} aria-label="Estimated shadow" />
               )}
               {(result || estimating) && (
-                <div className="cover" title="Opaque front cover" />
+                <div className="cover" title="Front cover">
+                  {hasFront && showFront && (
+                    <div
+                      className="glow"
+                      style={{
+                        width: (100 * front.half) / outer + "%",
+                        background: glowGradient(led),
+                        maskImage: `url(${pictureURL(design.front!)})`,
+                      }}
+                    />
+                  )}
+                </div>
               )}
             </div>
           </div>
@@ -666,11 +739,17 @@ export function Editor({ design }: { design: Design }) {
               <Scan />
             </button>
           </div>
-          {!model && result && !checking && (
+          {!model && result && !checking && !waiting && (
             <button
               className="split inside png"
               onClick={() =>
-                exportPNG(canvas.current!, shownDiameter * 10, led, shownHeight)
+                exportPNG(
+                  canvas.current!,
+                  shownDiameter * 10,
+                  led,
+                  shownHeight,
+                  picture?.picture,
+                )
               }
             >
               <Download />

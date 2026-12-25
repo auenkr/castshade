@@ -1,5 +1,6 @@
 import { frontCover, wallPlate } from "./frame.ts";
 import { mount, mountingTemplate } from "./wallPlate.ts";
+import { tint } from "./projection.ts";
 import { ledSpec, stackDepth, wire, type Corner } from "./led.ts";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
@@ -13,6 +14,7 @@ import {
   outer,
   panelMesh,
   plate,
+  front,
   type Design,
   joint,
 } from "./geometry.ts";
@@ -82,6 +84,15 @@ export function parts(d: Design) {
     return makeMesh(g, i);
   });
 }
+// A cover with a picture replaces the plain one. It has the same rim and post,
+// and it sits behind the LED, so the shadow does not change.
+export function coverMesh(source: { position: number[]; index: number[] }) {
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(source.position, 3));
+  g.setIndex(source.index);
+  validateMesh(g);
+  return makeMesh(g, 1);
+}
 function makeMesh(g: T.BufferGeometry, i: number) {
   const obj = new T.Mesh(
     g,
@@ -109,15 +120,29 @@ export function boxDimensions(height: number) {
   return `${2 * outer} × ${2 * outer} × ${(lid(height) + plate).toFixed(1)} mm`;
 }
 
+// Count the steps of each section, so optional steps need no second numbering.
+function numbered(text: string) {
+  let step = 0;
+  return text.replace(/^(## |\d+\. )/gm, (mark) =>
+    mark === "## " ? ((step = 0), mark) : `${++step}. `,
+  );
+}
 // AssemblyGuide.tsx explains the markup. The same text is saved as Assembly.txt.
-export function guide(height: number, diameter: number, corner: Corner) {
-  return `Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
+export function guide(
+  height: number,
+  diameter: number,
+  corner: Corner,
+  picture = false,
+) {
+  const hand = corner === "left" ? "right" : "left";
+  const only = (text: string) => (picture ? text : "");
+  return numbered(`Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
 ## What you need
 
 - Six printed parts (wall plate, front cover and four sides).
 - 3D printer, 0.4 mm nozzle and matte black filament. Lighter colors let stray light into the shadow. PETG flexes better than PLA for the latches.
-- One ${ledSpec.part} white LED.
+${only("- A little white filament of the same material, for the glowing front and the inside of the wall plate.\n")}- One ${ledSpec.part} white LED.
 - Separate Ø10 × 1 mm round PCB. Use the manufacturer’s footprint (two 0.8 × 0.8 mm pads with a 0.85 mm gap). Rear contacts inside the Ø5 mm bore.
 - Two enamelled copper wires, each 0.2 mm thick (SWG 36 or AWG 32).
 - External regulated 20 mA constant-current LED driver rated for the LED’s forward drop (3.3 V typical, 4 V maximum at 20 mA).
@@ -132,14 +157,14 @@ The wall plate and front cover fit every design. Sides fit only designs with the
 1. Load parts as supplied in mm, rims up and side pegs up.
 2. Set variable line width, 0.08 mm layers and solid fill.
 3. Check thin features and sloped cuts in the slicer.
-4. Print the wall plate and one side.
+${only(`4. Set two filament changes at the nearest layer. The wall plate starts black and turns white at a height of 2 mm. The front cover starts white and turns black at ${front.skin} mm.\n`)}4. Print the wall plate and one side.
 5. Clear any stringing from the two slits at each end of the side.
 6. Remove sagging strands from the socket roofs in the wall plate. Each side’s four rectangular keys bear the load against these roofs, setting the LED distance.
 7. Press one end straight into the wall plate until it clicks. Each end has a springy latch.
 8. Release it again with a thin flat screwdriver in the narrow gap at the very edge of the side, beside the wall plate. Take a side off, at the end of this guide, explains the twist.
 9. Print the front cover and remaining three sides.
 10. Clear the side slits and front cover socket roofs as before.
-
+${only("\nNote: The white inside of the wall plate sends light back to the front, and the white face of the cover glows where the black is cut away. The picture is thin, so do not press on it.\n")}
 ## Put up the wall screws
 
 1. Print Wall template.svg at 100%.
@@ -167,8 +192,13 @@ Facing the wall, use the bottom ${corner} corner for the wires. The picture is d
 
 1. Turn the cover’s inside toward you with both bottom corner grooves pointing down. Left and right are reversed.
 2. Feed both wires through the ${(lid(height) - height - stackDepth).toFixed(2)} mm post.
-3. Press them into the groove on your ${corner === "left" ? "right" : "left"} and under the rim. The ramp turns them up through the corner hole.
-4. Secure the wires in the groove with a drop of glue.
+${
+  picture
+    ? `3. Lead them out of the slot in the post on your ${hand} and straight across to the short groove in that corner. The ramp turns them up through the corner hole.
+4. Pull them straight, so they stay clear of the picture, and secure them in the groove with a drop of glue. A wire that lies on the picture shows as a line.`
+    : `3. Press them into the groove on your ${hand} and under the rim. The ramp turns them up through the corner hole.
+4. Secure the wires in the groove with a drop of glue.`
+}
 5. Provide strain relief for the wires.
 6. Glue only the PCB to the post with the lens facing the wall. Keep glue off the lens.
 
@@ -227,7 +257,7 @@ The box snaps together without screws or glue.
 5. Twist gently to push the springy strip away from the cover.
 6. Lift that end of the side.
 7. Repeat at the wall plate. The other sides stay in place.
-`;
+`);
 }
 export function archive(items: ReturnType<typeof parts>, instructions: string) {
   const files: Record<string, Uint8Array> = {
@@ -394,6 +424,7 @@ export function render(
   cutaway: boolean,
   ledColor: string,
   corner: Corner,
+  picture?: HTMLImageElement,
 ) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   el.append(r.domElement);
@@ -419,6 +450,19 @@ export function render(
   scene.add(light, new T.HemisphereLight(0xffffff, 0x807870, 1.65));
   const built = assembly(items, height, split);
   scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 3));
+  const glowing =
+    picture && new T.CanvasTexture(tint(picture, ledColor, 1060, "#262326"));
+  if (glowing) {
+    glowing.colorSpace = T.SRGBColorSpace;
+    glowing.anisotropy = r.capabilities.getMaxAnisotropy();
+    const face = new T.Mesh(
+      new T.PlaneGeometry(2 * front.half, 2 * front.half),
+      new T.MeshBasicMaterial({ map: glowing }),
+    );
+    face.position.copy(built[1].position);
+    face.position.z += 0.1;
+    scene.add(face);
+  }
   const electronics = ledAssembly(height, ledColor, corner, split);
   electronics.position.set(split ? 165 : 0, 0, split ? 22 : 0);
   scene.add(electronics);
@@ -451,6 +495,7 @@ export function render(
         obj.geometry.dispose();
         obj.material.dispose();
       }
+    glowing?.dispose();
     r.dispose();
     r.domElement.remove();
   };

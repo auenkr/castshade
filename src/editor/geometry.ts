@@ -59,6 +59,16 @@ export const seal = {
   depth: 0.8,
   cells: 3 * fine,
 } as const;
+// A front cover with a glowing picture. The white first layers cover the whole
+// face, and the picture is cut through the black layers behind them.
+export const front = {
+  skin: 0.64, // white, so eight layers
+  black: 0.64, // thin, so light also reaches the narrow gaps
+  half: 53, // half the width of the picture, just inside the rim
+  // The wires leave the post this high above the inside face, so they pass well
+  // behind the picture and do not show in it.
+  wires: 2,
+} as const;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [
   [0, 1],

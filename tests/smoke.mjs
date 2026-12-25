@@ -106,7 +106,28 @@ try {
       .evaluateAll((all) => all.map((el) => el.ariaValueNow)),
     ["75", "79", "73"],
   );
-  await saveProjection("Zoro");
+  // The front picture glows with the lamp and can be switched off.
+  const frontPicture = p.getByRole("switch", { name: "Front picture" });
+  assert.equal(await p.locator(".cover .glow").count(), 1);
+  const centerOf = async (name) => {
+    await saveProjection(name);
+    const png = await readFile(join(dir, name + "-4K.png"));
+    return p.evaluate(async (data) => {
+      const image = await createImageBitmap(
+        await (await fetch("data:image/png;base64," + data)).blob(),
+      );
+      const c = new OffscreenCanvas(1, 1);
+      // Parchment between the heading and the portrait, 12 mm above center.
+      c.getContext("2d").drawImage(image, -2048, -(2048 - (12 / 730) * 3850));
+      return [...c.getContext("2d").getImageData(0, 0, 1, 1).data];
+    }, png.toString("base64"));
+  };
+  assert.ok((await centerOf("Zoro"))[1] > 120);
+  await frontPicture.click();
+  assert.equal(await p.locator(".cover .glow").count(), 0);
+  assert.ok((await centerOf("Zoro-plain"))[1] < 90);
+  const plainFront = await save("plain-front");
+  await frontPicture.click();
   await p.screenshot({ path: join(dir, "sample.png") });
   await p.context().setOffline(true);
   const tooltip = p.getByRole("tooltip");
@@ -130,6 +151,10 @@ try {
   await p.keyboard.press("Escape");
   await tooltip.waitFor({ state: "hidden" });
   const original = await save("sample");
+  assert.ok(original["Front cover.stl"].length > 1e6);
+  assert.ok(plainFront["Front cover.stl"].length < 2e5);
+  assert.deepEqual(original["Top.stl"], plainFront["Top.stl"]);
+  assert.deepEqual(original["Wall plate.stl"], plainFront["Wall plate.stl"]);
   const instructions = new TextDecoder().decode(original["Assembly.txt"]);
   assert.match(instructions, /Kingbright APT1608QWF\/D/);
   assert.match(instructions, /7.40 mm post/);
@@ -383,6 +408,9 @@ try {
   assert.deepEqual(sample, [0, 0, 255, 0]);
   await p.screenshot({ path: join(dir, "projected.png") });
   const updated = await save("crop");
+  // An added image has no front picture.
+  assert.equal(await frontPicture.count(), 0);
+  assert.deepEqual(updated["Front cover.stl"], plainFront["Front cover.stl"]);
   assert.notDeepEqual(original["Right.stl"], updated["Right.stl"]);
   const reloaded = partNames.map(
     (name) =>
@@ -471,10 +499,12 @@ try {
   const beforeMask = await p
     .locator(".wall canvas")
     .evaluate((el) => el.toDataURL().slice(-1200));
-  await p.getByRole("switch").click();
+  await p.getByRole("switch", { name: "Invert shadow" }).click();
   await p.getByText(/Kept the last valid design/).waitFor();
   assert.equal(
-    await p.getByRole("switch").getAttribute("aria-checked"),
+    await p
+      .getByRole("switch", { name: "Invert shadow" })
+      .getAttribute("aria-checked"),
     "false",
   );
   assert.equal(await p.getByText("Export STL").isEnabled(), true);

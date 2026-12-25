@@ -179,11 +179,20 @@ svg.lucide {
   width: var(--box);
   aspect-ratio: 1;
   border-radius: 3%;
+  display: grid;
+  place-items: center;
   background: linear-gradient(145deg, #484343, #302d30);
   border: 1px solid #ffffff26;
   box-shadow:
     0 2px 4px #0008,
     inset 0 0 8px #0003;
+}
+.cover:has(.glow) {
+  background: linear-gradient(145deg, #312e31, #262326);
+}
+.glow {
+  aspect-ratio: 1;
+  mask-size: 100% 100%;
 }
 .light {
   position: absolute;

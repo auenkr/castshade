@@ -1,4 +1,5 @@
 import type { Crop } from "./editor/crop";
+import type { Front } from "./editor/fronts";
 
 // The light colors used by the catalog. A real lamp needs an LED of that color.
 export const lights = {
@@ -29,6 +30,7 @@ export type Design = {
   threshold: number;
   crop: Crop;
   diameter: number;
+  front?: Front; // glows on the front of the box
   // Pieces from Openclipart, which are all CC0.
   credit?: { title: string; author: string; page: number };
 };
@@ -66,12 +68,13 @@ export const designs: Design[] = [
     group: "Stories and film",
     light: "green",
     about:
-      "A swordsman kneels with a blade in each hand and a third in his teeth. This is the picture that Castshade opens with.",
+      "A swordsman kneels with a blade in each hand and a third in his teeth. This is the picture that Castshade opens with, and the front of its box glows with his wanted poster.",
     why: "Green light suits the anime look and stays bright on a dark wall.",
     art: "/zoro.svg",
     threshold: 75,
     crop: crop(0, 0, 79),
     diameter: 73,
+    front: "wanted",
   },
   clip(
     "nosferatu",
