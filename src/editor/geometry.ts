@@ -60,8 +60,8 @@ export const seal = {
   cells: 3 * fine,
 } as const;
 // A front with a glowing picture is one black print like the plain one. Its
-// face is thinner and has openings that form the picture. Tracing paper behind
-// them spreads the light that a white card on the wall plate sends back.
+// face is thinner and has openings that form the picture. They show
+// the inside of the wall plate, which the LED lights.
 export const front = {
   half: 51, // half the width of the picture
   face: 2,
@@ -70,12 +70,8 @@ export const front = {
   bridge: 0.9, // holds the middle of an A or a D
   hub: 5, // solid disc that carries the LED post
   unit: 0.002, // of the stored coordinates
-  // The wires leave the post this far above the outside face, clear of the paper.
+  // The wires leave the post this far above the outside face, clear of the openings.
   wires: [5.2, 7.2],
-  // The two sheets of paper, as half widths. The card rests on the ring of the
-  // wall plate, below the light, and leaves the wire holes in its corners free.
-  card: { half: 56.5, corner: 7.5, thickness: 0.3 },
-  sheet: { half: 53, hole: 4.5 },
 } as const;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [

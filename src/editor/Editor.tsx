@@ -179,15 +179,15 @@ export function Editor({ design }: { design: Design }) {
         : verified?.items,
     [verified, picture],
   );
+  const shownDiameter = verified?.selection.diameter ?? diameter;
+  const shownHeight = verified?.height ?? maxLedHeight;
   const glow = useMemo(
     () =>
       hasFront && showFront && cover
-        ? tint(led, cover.openings).toDataURL()
+        ? tint(led, shownHeight, cover.openings).toDataURL()
         : undefined,
-    [hasFront, showFront, cover, led],
+    [hasFront, showFront, cover, led, shownHeight],
   );
-  const shownDiameter = verified?.selection.diameter ?? diameter;
-  const shownHeight = verified?.height ?? maxLedHeight;
   const corner = verified?.corner ?? "right";
   const [previewHeight, setPreviewHeight] = useState<number>();
   const heightMM = previewHeight ?? shownHeight;
@@ -465,7 +465,7 @@ export function Editor({ design }: { design: Design }) {
           </button>
           <Button
             disabled={!result || checking || waiting}
-            onClick={() => result && download(result, instructions, !!picture)}
+            onClick={() => result && download(result, instructions)}
             className="h-10 px-5 rounded-lg font-semibold"
           >
             <Download />

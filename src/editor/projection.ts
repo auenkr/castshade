@@ -1,5 +1,7 @@
-import { front, outer } from "./geometry.ts";
+import { front, mountSpacing, outer, plate } from "./geometry.ts";
+import { wallLux } from "./led.ts";
 import { exposure, lightLevel, wallRGB } from "./lighting.ts";
+import { mount } from "./wallPlate.ts";
 export const colors = [
   ["Warm white", "#ffcf8a"],
   ["White", "#fffaf4"],
@@ -37,41 +39,52 @@ export function gradient(led: string, height: number, diameter: number) {
     ")"
   );
 }
-// Light that reaches the tracing paper behind the front picture, in lux, every
-// 10 mm from the middle. tests/frontLight.test.ts traces it through the exported
-// parts. The first value is for the hole around the post, which the cover
-// hides. The last one lies past the corners and only continues the trend.
-export const frontLux = [5.5, 8.7, 8.4, 8, 7.2, 6.4, 5.5, 4.5, 3.5];
-// Tracing paper is assumed to pass 60% of the light and the wall to reflect 80%.
-const paper = 0.6 / 0.8;
-// The evenly lit paper in the color of the LED, at the exposure of the wall. With
-// the outlines of the openings, only the light that leaves through them.
-export function tint(led: string, openings?: number[][][]) {
+// The openings of a front picture show the inside of the wall plate, which the LED
+// lights directly. Matte black plastic is assumed to reflect 5% of the light and
+// the wall 80%. This is the light on the wall that looks as bright, in lux.
+// tests/frontLight.test.ts traces it through the exported parts.
+export const plateLux = (radius: number, height: number) =>
+  (wallLux(radius, height - plate) * 0.05) / 0.8;
+// What someone in front of the box sees through the openings, in the color of the
+// LED and at the exposure of the wall.
+export function tint(led: string, height: number, openings: number[][][]) {
   const c = document.createElement("canvas"),
     size = (c.width = c.height = 1536),
     mid = size / 2,
     scale = mid / front.half; // pixels per mm
   const ctx = c.getContext("2d")!;
   const rgb = channels(led),
-    end = 10 * (frontLux.length - 1);
-  const lamp = ctx.createRadialGradient(mid, mid, 0, mid, mid, end * scale);
-  frontLux.forEach((lux, i) =>
-    lamp.addColorStop(
-      i / (frontLux.length - 1),
-      `rgb(${lit(rgb, exposure(lux * paper)).join(",")})`,
-    ),
-  );
-  ctx.fillStyle = lamp;
-  if (!openings) ctx.fillRect(0, 0, size, size);
-  else {
-    ctx.beginPath();
-    for (const loop of openings) {
-      loop.forEach(([x, y], i) =>
-        ctx[i ? "lineTo" : "moveTo"](mid + x * scale, mid - y * scale),
+    end = front.half * Math.SQRT2;
+  const lamp = (lux: (radius: number) => number) => {
+    const fill = ctx.createRadialGradient(mid, mid, 0, mid, mid, end * scale);
+    for (let i = 0; i <= 16; i++)
+      fill.addColorStop(
+        i / 16,
+        `rgb(${lit(rgb, exposure(lux((i / 16) * end))).join(",")})`,
       );
-      ctx.closePath();
-    }
-    ctx.fill("evenodd");
+    return fill;
+  };
+  ctx.beginPath();
+  for (const loop of openings) {
+    loop.forEach(([x, y], i) =>
+      ctx[i ? "lineTo" : "moveTo"](mid + x * scale, mid - y * scale),
+    );
+    ctx.closePath();
+  }
+  ctx.clip("evenodd");
+  ctx.fillStyle = lamp((r) => plateLux(r, height));
+  ctx.fillRect(0, 0, size, size);
+  // The wall itself shows through the screw slots of the plate.
+  ctx.fillStyle = lamp((r) => wallLux(r, height));
+  for (const side of [-1, 1]) {
+    const x = mid + ((side * mountSpacing) / 2) * scale,
+      low = mid + mount.travel * scale,
+      r = (mount.slot / 2) * scale;
+    ctx.beginPath();
+    ctx.arc(x, mid, r, 0, 2 * Math.PI);
+    ctx.rect(x - r, mid, 2 * r, low - mid);
+    ctx.arc(x, low, (mount.entry / 2) * scale, 0, 2 * Math.PI);
+    ctx.fill();
   }
   return c;
 }
@@ -111,7 +124,7 @@ export function exportPNG(
   if (openings) {
     const half = (w * front.half) / outer;
     ctx.drawImage(
-      tint(led, openings),
+      tint(led, height, openings),
       mid - half,
       mid - half,
       2 * half,

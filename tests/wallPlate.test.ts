@@ -98,8 +98,7 @@ test("example downloads contain the current wall plate", () => {
       Object.keys(files).filter((f) => f.endsWith(".stl")).length,
       6,
     );
-    // Only the design with a front picture needs paper.
-    assert.equal("Paper template.svg" in files, name === "Castshade");
+    assert.equal(Object.keys(files).length, 8);
     assert.ok(plate.equals(files["Wall plate.stl"]));
   }
 });

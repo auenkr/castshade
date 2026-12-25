@@ -27,9 +27,8 @@ for (const [name, least] of [
       height,
       diameter,
       corner: side,
-      paper,
     } = readZip(readFileSync(`example/${name}.zip`));
-    const box = install(prints, height, { corner: side }, paper);
+    const box = install(prints, height, { corner: side });
     // The app's own preview, averaged onto a coarse grid.
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(box, 3));
@@ -194,9 +193,9 @@ for (const [name, least] of [
 
     // The hidden wires cast a thin line. Measure its middle where the wall would
     // be fully lit, and check that the app's own preview shows the same.
-    const bare = tracer(install(prints, height, undefined, paper));
+    const bare = tracer(install(prints, height));
     const beside = tracer(
-      install(prints, height, { corner: side, beside: true }, paper),
+      install(prints, height, { corner: side, beside: true }),
     );
     // The line is too thin for the coarser copy used above.
     const sharp = penumbra(

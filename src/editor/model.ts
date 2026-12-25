@@ -1,7 +1,6 @@
 import { frontCover, wallPlate } from "./frame.ts";
 import type { Cover } from "./front.ts";
-import { mount, mountingTemplate, paperTemplate } from "./wallPlate.ts";
-import { tint } from "./projection.ts";
+import { mount, mountingTemplate } from "./wallPlate.ts";
 import { ledSpec, stackDepth, wire, type Corner } from "./led.ts";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
@@ -145,7 +144,7 @@ export function guide(
 
 - Six printed parts (wall plate, front cover and four sides).
 - 3D printer, 0.4 mm nozzle and matte black filament. Lighter colors let stray light into the shadow. PETG flexes better than PLA for the latches.
-${only(`- White card, about 0.3 mm thick (200–300 g/m²), at least ${2 * front.card.half} mm square.\n- Tracing paper, at least ${2 * front.sheet.half} mm square.\n`)}- One ${ledSpec.part} white LED.
+- One ${ledSpec.part} white LED.
 - Separate Ø10 × 1 mm round PCB. Use the manufacturer’s footprint (two 0.8 × 0.8 mm pads with a 0.85 mm gap). Rear contacts inside the Ø5 mm bore.
 - Two enamelled copper wires, each 0.2 mm thick (SWG 36 or AWG 32).
 - External regulated 20 mA constant-current LED driver rated for the LED’s forward drop (3.3 V typical, 4 V maximum at 20 mA).
@@ -189,18 +188,7 @@ Warning: Never connect the LED directly to 5 V or mains. Observe polarity at the
 4. Tin the bare ends.
 5. Solder the wires to the rear contacts.
 
-${only(`## Fit the paper behind the picture
-
-Black plastic blocks the light, and the openings let it out. The card sends the LED’s light back to the front, and the tracing paper spreads it evenly.
-
-1. Print Paper template.svg at 100% and check its scale.
-2. Cut the card and the tracing paper along the outlines.
-3. Slide the hole of the tracing paper over the LED post and lay the sheet flat on the inside of the cover.
-4. Fix its edges with a few small dabs of glue. Keep glue off the openings.
-5. Lay the card on the ring of the wall plate, white side up. Leave the holes in its corners free.
-6. Glue it to the ring at a few points.
-
-`)}## Fit the LED
+## Fit the LED
 
 Facing the wall, use the bottom ${corner} corner for the wires. The picture is darkest there.
 
@@ -209,7 +197,7 @@ Facing the wall, use the bottom ${corner} corner for the wires. The picture is d
 ${
   picture
     ? `3. Lead them out of the slot in the post on your ${hand}, and straight across to the opening in the ring there. The ramp turns them up through the corner hole.
-4. Pull them straight, so they stay clear of the paper, and secure them in the opening with a drop of glue. A wire that lies on the paper shows as a line.`
+4. Pull them straight, and secure them in the opening with a drop of glue. Loose wires show as dark lines in the picture.`
     : `3. Press them into the groove on your ${hand} and under the rim. The ramp turns them up through the corner hole.
 4. Secure the wires in the groove with a drop of glue.`
 }
@@ -273,15 +261,10 @@ The box snaps together without screws or glue.
 7. Repeat at the wall plate. The other sides stay in place.
 `);
 }
-export function archive(
-  items: ReturnType<typeof parts>,
-  instructions: string,
-  picture = false,
-) {
+export function archive(items: ReturnType<typeof parts>, instructions: string) {
   const files: Record<string, Uint8Array> = {
     "Assembly.txt": strToU8(instructions),
     "Wall template.svg": strToU8(mountingTemplate()),
-    ...(picture && { "Paper template.svg": strToU8(paperTemplate()) }),
   };
   for (const item of items) {
     const data = new STLExporter().parse(item, { binary: true });
@@ -292,11 +275,10 @@ export function archive(
 export function download(
   items: ReturnType<typeof parts>,
   instructions: string,
-  picture: boolean,
 ) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob([new Uint8Array(archive(items, instructions, picture))], {
+    new Blob([new Uint8Array(archive(items, instructions))], {
       type: "application/zip",
     }),
   );
@@ -376,71 +358,6 @@ export function wires(height: number, corner: Corner, picture = false) {
       return obj;
     });
   });
-}
-
-// The two sheets of paper that go with a front picture. The tracing paper shows
-// the light that reaches it.
-function papers(height: number, split: boolean, led: string) {
-  const { card, sheet, face } = front;
-  const c = card.half,
-    k = c - card.corner,
-    s = sheet.half;
-  const white = new T.Shape(
-    [
-      [k, -c],
-      [c, -k],
-      [c, k],
-      [k, c],
-      [-k, c],
-      [-c, k],
-      [-c, -k],
-      [-k, -c],
-    ].map(([x, y]) => new T.Vector2(x, y)),
-  );
-  const thin = new T.Shape(
-    [
-      [-s, -s],
-      [s, -s],
-      [s, s],
-      [-s, s],
-    ].map(([x, y]) => new T.Vector2(x, y)),
-  );
-  thin.holes.push(new T.Path().absarc(0, 0, sheet.hole, 0, 2 * Math.PI, true));
-  const base = new T.Mesh(
-    new T.ExtrudeGeometry(white, {
-      depth: card.thickness,
-      bevelEnabled: false,
-    }),
-    new T.MeshStandardMaterial({ color: 0xffffff }),
-  );
-  base.position.z = plate + joint.rimHeight + (split ? 14 : 0);
-  // Taken apart, no lamp shines on the paper.
-  const glow = split ? undefined : new T.CanvasTexture(tint(led));
-  const shape = new T.ShapeGeometry(thin, 48);
-  if (glow) {
-    glow.colorSpace = T.SRGBColorSpace;
-    const { position, uv } = shape.attributes;
-    for (let i = 0; i < position.count; i++)
-      uv.setXY(
-        i,
-        position.getX(i) / (2 * front.half) + 0.5,
-        position.getY(i) / (2 * front.half) + 0.5,
-      );
-  }
-  const back = new T.Mesh(
-    shape,
-    glow
-      ? new T.MeshBasicMaterial({ map: glow, side: T.DoubleSide })
-      : new T.MeshBasicMaterial({ color: 0xd9d8d2, side: T.DoubleSide }),
-  );
-  back.position.set(
-    split ? 165 : 0,
-    0,
-    lid(height) + plate - face - 0.05 + (split ? 8 : 0),
-  );
-  base.name = "White card";
-  back.name = "Tracing paper";
-  return { meshes: [base, back], glow };
 }
 
 // Purchased components are for inspection only. Keep them out of the STL.
@@ -538,8 +455,6 @@ export function render(
   scene.add(light, new T.HemisphereLight(0xffffff, 0x807870, 1.65));
   const built = assembly(items, height, split);
   scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 3));
-  const paper = picture ? papers(height, split, ledColor) : undefined;
-  if (paper) scene.add(...paper.meshes);
   const electronics = ledAssembly(height, ledColor, corner, split, picture);
   electronics.position.set(split ? 165 : 0, 0, split ? 22 : 0);
   scene.add(electronics);
@@ -567,12 +482,11 @@ export function render(
   return () => {
     observer.disconnect();
     controls.dispose();
-    for (const obj of [...electronics.children, ...(paper?.meshes ?? [])])
+    for (const obj of electronics.children)
       if (obj instanceof T.Mesh) {
         obj.geometry.dispose();
         obj.material.dispose();
       }
-    paper?.glow?.dispose();
     r.dispose();
     r.domElement.remove();
   };

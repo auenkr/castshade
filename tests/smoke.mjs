@@ -27,7 +27,7 @@ try {
   const verified = p.getByText("Mesh verified");
   const generate = p.getByText("Generate shadow");
   const upload = p.locator("input[type=file]:not([aria-label])");
-  const save = async (name, picture = false) => {
+  const save = async (name) => {
     const dl = p.waitForEvent("download");
     await p.getByText("Export STL").click();
     const path = join(dir, name + ".zip");
@@ -38,8 +38,7 @@ try {
       6,
     );
     assert.ok(files["Wall template.svg"]);
-    assert.equal("Paper template.svg" in files, picture);
-    assert.equal(Object.keys(files).length, picture ? 9 : 8);
+    assert.equal(Object.keys(files).length, 8);
     return files;
   };
   const saveProjection = async (name) => {
@@ -151,10 +150,7 @@ try {
   await tooltip.waitFor();
   await p.keyboard.press("Escape");
   await tooltip.waitFor({ state: "hidden" });
-  const original = await save("sample", true);
-  assert.ok(
-    original["Paper template.svg"] && !plainFront["Paper template.svg"],
-  );
+  const original = await save("sample");
   assert.notDeepEqual(
     original["Front cover.stl"],
     plainFront["Front cover.stl"],

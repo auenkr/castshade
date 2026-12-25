@@ -14,7 +14,7 @@ import {
   wires,
   withPicture,
 } from "../src/editor/model.ts";
-import { frontLux } from "../src/editor/projection.ts";
+import { plateLux } from "../src/editor/projection.ts";
 import { frameSolids } from "../scripts/frame.ts";
 import {
   direct,
@@ -83,35 +83,26 @@ test("a 0.4 mm nozzle can print the picture, and it holds the LED", () => {
   const { min, max } = middle.bounds();
   assert.ok(max[0] - min[0] > 110 && max[1] - min[1] > 110);
 });
-test("the paper and wires fit behind the picture", () => {
+test("the wires fit behind the picture", () => {
   const built = assembly(withPicture(blank, cover), 90, false);
   assert.equal(built.length, 6);
   const box = new T.Box3().setFromObject(built[1]);
   assert.ok(Math.abs(box.max.z - lid(90) - plate) < 1e-4);
-  const inner = 58 - joint.clearance - joint.rimWidth;
-  assert.ok(front.sheet.half < inner && front.sheet.half > front.half);
-  // The card covers the opening of the ring and clears the wire holes.
-  const { half, corner } = front.card;
-  assert.ok(half > inner && half < 56.9);
-  assert.ok((2 * half - corner) * Math.SQRT1_2 < 78.4 - 1 - 1);
-  // The wires cross behind the paper, clear of it.
+  // The wires cross behind the openings, clear of them.
   for (const wire of wires(90, "left", true))
     assert.ok(
       new T.Box3().setFromObject(wire).max.z < lid(90) + plate - front.face - 2,
     );
 });
-test("the guide asks for paper only with a picture, and never for white filament", () => {
+test("the guide needs no paper and no other filament for a picture", () => {
   const plain = guide(90, 730, "left"),
     picture = guide(90, 730, "left", true);
-  assert.doesNotMatch(plain, /tracing paper|white card/i);
-  assert.match(picture, /White card.* at least 113 mm square/);
-  assert.match(picture, /Tracing paper, at least 106 mm square/);
   assert.match(picture, /Print everything in black/);
-  assert.match(picture, /Fit the paper behind the picture/);
   for (const text of [plain, picture]) {
     assert.match(text, /Six printed parts/);
     assert.doesNotMatch(text, /[$`{}]|undefined|NaN/);
     assert.doesNotMatch(text, /white filament|filament change/);
+    assert.doesNotMatch(text, /tracing paper|white card|paper template/i);
     for (const section of text.split("## ").slice(1))
       (section.match(/^\d+(?=\. )/gm) ?? []).forEach((n, i) =>
         assert.equal(Number(n), i + 1),
@@ -119,10 +110,9 @@ test("the guide asks for paper only with a picture, and never for white filament
   }
 });
 
-test("the picture glows evenly and the shadow stays dark", (t) => {
+test("the picture glows as shown and the shadow stays dark", (t) => {
   const zip = readFileSync("example/Castshade.zip");
-  const { prints, height, corner, paper } = readZip(zip);
-  assert.ok(paper);
+  const { prints, height, corner } = readZip(zip);
   const print = readStl(unzipSync(zip)["Front cover.stl"]);
   assert.equal(print.length, 3 * cover.index.length);
   assert.ok(
@@ -133,19 +123,12 @@ test("the picture glows evenly and the shadow stays dark", (t) => {
     ),
   );
   const depth = height + 9 + plate;
-  const trace = tracer(install(prints, height, { corner }, paper));
+  const trace = tracer(install(prints, height, { corner }));
   const lamp = { height: height - 0.15 },
     p = [0, 0, 0],
     rand = random(5);
-  // White card on the wall plate and tracing paper on the cover. The rest is
-  // black.
-  const albedo = ([x, y, z]: number[]) =>
-    z > 12.65 && z < 12.75 && Math.max(Math.abs(x), Math.abs(y)) < 56.5
-      ? 0.8
-      : Math.abs(depth - z - front.face - 0.05) < 0.005 &&
-          Math.max(Math.abs(x), Math.abs(y)) < 53
-        ? 0.3
-        : 0.05;
+  const black = 0.05,
+    wall = 0.8;
   // Bounced light per unit of candela/mm² that reaches a surface at `o`.
   function gather(o: number[], m: number[]) {
     let sum = 0,
@@ -164,7 +147,7 @@ test("the picture glows evenly and the shadow stays dark", (t) => {
       if (m[0] * d[0] + m[1] * d[1] + m[2] * d[2] > 0) m = m.map((v) => -v);
       o = o.map((v, i) => v + d[i] * hit.t + m[i] * 1e-4);
       if (o[2] <= 0) break;
-      weight *= albedo(o);
+      weight *= black;
       if (o[2] >= lamp.height) continue;
       const strength = emit(lamp, o[0], o[1], o[2], rand, p);
       const l = [p[0] - o[0], p[1] - o[1], p[2] - o[2]],
@@ -178,25 +161,44 @@ test("the picture glows evenly and the shadow stays dark", (t) => {
     }
     return sum;
   }
-  // Rings on the back of the picture, whose middle is in the shadow of the post.
-  const rings = frontLux.slice(0, 8).map((_, k) => {
+  // Look straight in through the openings, ring by ring.
+  const seen = { plate: 0, slot: 0 };
+  for (let k = 1; k < 8; k++) {
     let sum = 0,
       n = 0;
-    while (n < 6000) {
-      const r = k ? 10 * k : 4.55,
+    for (let i = 0; i < 6000; i++) {
+      const r = 10 * k,
         a = 2 * Math.PI * rand();
       const x = r * Math.cos(a),
         y = r * Math.sin(a);
       if (Math.max(Math.abs(x), Math.abs(y)) > front.half) continue;
-      sum += gather([x, y, depth - front.face - 0.06], [0, 0, -1]);
+      const top = depth - front.face - 0.06;
+      const hit = trace(x, y, top, 0, 0, -1, top, false);
+      if (hit.triangle < 0) {
+        seen.slot++; // the wall behind a screw slot
+        continue;
+      }
+      const z = top - hit.t;
+      if (Math.abs(z - plate) > 0.01) continue; // a wire
+      seen.plate++;
       n++;
+      const o = [x, y, z + 1e-4];
+      const strength = emit(lamp, x, y, o[2], rand, p);
+      const l = [p[0] - x, p[1] - y, p[2] - o[2]],
+        d = Math.hypot(...l);
+      if (trace(x, y, o[2], l[0], l[1], l[2], 0.99999, true).triangle < 0)
+        sum += (strength * l[2]) / d ** 3;
+      sum += gather(o, [0, 0, 1]);
     }
-    return (sum / n) * 0.25 * 1e6; // 0.25 cd, in lux
-  });
-  t.diagnostic(`lux on the paper: ${rings.map((v) => v.toFixed(1)).join(" ")}`);
-  rings.forEach((v, k) =>
-    assert.ok(Math.abs(v - frontLux[k]) < 0.5, `${10 * k} mm: ${v}`),
-  );
+    const lux = ((sum / n) * 0.25 * 1e6 * black) / wall; // 0.25 cd
+    const shown = plateLux(10 * k, height);
+    t.diagnostic(
+      `${10 * k} mm: looks like ${lux.toFixed(2)} lux on the wall, shown ${shown.toFixed(2)}`,
+    );
+    assert.ok(Math.abs(lux / shown - 1) < 0.15);
+  }
+  t.diagnostic(`${seen.plate} on the plate, ${seen.slot} through the slots`);
+  assert.ok(seen.slot > 0 && seen.slot < 0.1 * seen.plate);
   for (const radius of [100, 150, 200, 280, 350]) {
     let sum = 0;
     for (let i = 0; i < 25000; i++) {
