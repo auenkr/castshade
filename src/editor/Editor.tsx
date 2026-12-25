@@ -1,3 +1,4 @@
+import { AssemblyGuide } from "./AssemblyGuide";
 import { maxLedHeight } from "./autoHeight";
 import { SettingLabel, thresholdHelp, type Setting } from "./SettingLabel";
 import {
@@ -108,6 +109,26 @@ const samples = {
   throne: { url: "./throne.svg", name: "Throne.svg" },
   default: { url: "./zoro.svg", name: "Zoro.svg" },
 };
+const startColor = "#00ff1e";
+// Each sample opens with its own settings. Other images start from the general
+// ones, because a sample's threshold and crop suit only that picture.
+const starts = {
+  throne: {
+    threshold: 50,
+    crop: { x: -0.028, y: -0.021, size: 89 },
+    diameter: 75,
+  },
+  default: {
+    threshold: 75,
+    crop: { ...initialCrop, size: 79 },
+    diameter: defaultDiameterCM,
+  },
+  upload: {
+    threshold: 50,
+    crop: initialCrop,
+    diameter: defaultDiameterCM,
+  },
+};
 type Selection = {
   file: Source;
   image?: Artwork;
@@ -130,14 +151,13 @@ type Verified = {
 };
 export function Editor({ throne }: { throne: boolean }) {
   const sample = throne ? samples.throne : samples.default;
-  const [led, setLed] = useState(colors[1][1]);
+  const start = throne ? starts.throne : starts.default;
+  const [led, setLed] = useState(startColor);
   const [choice, choose] = useState<Selection>({
     file: sample,
     mode: "tones",
-    threshold: 50,
     inverse: false,
-    crop: throne ? { x: -0.028, y: -0.021, size: 89 } : initialCrop,
-    diameter: defaultDiameterCM,
+    ...start,
   });
   const [verified, commit] = useState<Verified>();
   const { file, image, prepared, mode, crop, threshold, inverse, diameter } =
@@ -173,13 +193,8 @@ export function Editor({ throne }: { throne: boolean }) {
     input = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   function reset() {
-    propose({
-      threshold: 50,
-      crop: initialCrop,
-      inverse: false,
-      diameter: defaultDiameterCM,
-    });
-    setLed(colors[1][1]);
+    propose({ inverse: false, ...(file === sample ? start : starts.upload) });
+    setLed(startColor);
     Z(100);
     P(false);
     setCutaway(false);
@@ -752,30 +767,30 @@ export function Editor({ throne }: { throne: boolean }) {
           }}
         />
       )}
-      <dialog ref={dialog}>
+      <dialog ref={dialog} className="guide" aria-labelledby="guide-title">
         <h2>
-          Assembly guide
-          <button className="ml-auto" onClick={() => dialog.current?.close()}>
+          <span id="guide-title">Assembly guide</span>
+          <button
+            className="ml-auto"
+            aria-label="Close"
+            onClick={() => dialog.current?.close()}
+          >
             <X />
           </button>
         </h2>
+        <AssemblyGuide text={instructions} />
+        <h3>About the preview</h3>
         <p>
-          The light passes through four patterned sides onto the same wall that
-          holds the box. The front cover hides the center. The preview uses the
-          Kingbright beam curve at 20 mA and estimates edge softness from its
-          1.1 × 0.8 mm lens face. Your LED beam, wall texture and reflections
-          will affect the result.
-        </p>
-        <p className="whitespace-pre-line">{instructions}</p>
-        <p>
-          Shadow overlap uses the ideal point-source mask before softening. It
-          divides the shared dark area by the total area dark in either image.
-          This includes added supports and excludes the covered center and outer
-          crop. Small details may be lost.
+          The light passes through the four sides onto the wall that holds the
+          box, and the front cover hides the center. The preview uses the beam
+          curve of the Kingbright LED at 20 mA and estimates the soft edges from
+          the size of its lens. Your LED, wall and room will change the result.
         </p>
         <p>
-          Mesh checks cover edge pairing, volume and panel connectivity. This
-          design has not been physically tested.
+          Shadow overlap compares your picture with the shadow of a perfect
+          point of light. It counts the support bridges and leaves out the
+          hidden center. The app checks that every part is one closed solid, but
+          this design has not been printed and tested yet.
         </p>
       </dialog>
     </div>

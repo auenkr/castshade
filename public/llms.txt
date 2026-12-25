@@ -5,7 +5,7 @@
 - Input: any image that the browser can open, up to 32 MB. It can be chosen, dropped or pasted.
 - Privacy: images are processed in the browser and are not uploaded. No account is needed.
 - Output: a ZIP with six STL files in millimeters, assembly instructions and an SVG wall template. The shadow preview can be saved as a 4096 × 4096 PNG.
-- Shadow size: 32 to 90 cm in diameter, depending on the image. The default is 75 cm.
+- Shadow size: 32 to 90 cm in diameter, depending on the image. The default is 73 cm.
 - Box size: 60 × 60 mm face, 71.4 to 101.4 mm deep. The box hides a square of about 7 cm in the middle of the shadow.
 - Parts: a wall plate, a front cover and four sides. They join with push-fit keys and latches. Two screws hang the box on the wall.
 - Light: one white Kingbright APT1608QWF/D LED at 20 mA. It sits inside the front cover and faces the wall. Castshade chooses its distance from the wall, from 60 to 90 mm.

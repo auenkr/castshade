@@ -109,24 +109,125 @@ export function boxDimensions(height: number) {
   return `${2 * outer} × ${2 * outer} × ${(lid(height) + plate).toFixed(1)} mm`;
 }
 
+// AssemblyGuide.tsx explains the markup. The same text is saved as Assembly.txt.
 export function guide(height: number, diameter: number, corner: Corner) {
   return `Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
-1. Print six parts in mm as supplied (rims up, sides with the pegs up) using matte black filament. Lighter colors let stray light into the shadow. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin features and sloped cuts in your slicer. The wall plate and front cover fit every design. The four sides fit any design with the same ${height} mm LED distance.
+## What you need
 
-2. The box joins by shape alone, with no screws or glue. Each side has four rectangular keys that carry the load and a springy latch at each end. PETG flexes better than PLA for the latches. Clear any stringing from the two slits at each end of a side. Remove any sagging strands from the roofs of the sockets in the wall plate and front cover, because the keys press against them and set the LED distance. Then test one side in the wall plate before printing the rest.
+- Six printed parts (wall plate, front cover and four sides).
+- 3D printer, 0.4 mm nozzle and matte black filament. Lighter colors let stray light into the shadow. PETG flexes better than PLA for the latches.
+- One ${ledSpec.part} white LED.
+- Separate Ø10 × 1 mm round PCB. Use the manufacturer’s footprint (two 0.8 × 0.8 mm pads with a 0.85 mm gap). Rear contacts inside the Ø5 mm bore.
+- Two enamelled copper wires, each 0.2 mm thick (SWG 36 or AWG 32).
+- External regulated 20 mA constant-current LED driver rated for the LED’s forward drop (3.3 V typical, 4 V maximum at 20 mA).
+- Soldering tools, solder, glue, tape, straight edge, thin paper for shims and sandpaper.
+- Wall template.svg, ruler, drill and thin flat screwdriver.
+- Two pan-head screws with 3.5–4 mm shanks and 7–8.5 mm heads, plus anchors suited to the wall and load.
 
-3. Print Wall template.svg at 100% and verify its 20 mm scale. Use two level pan-head screws ${mountSpacing} mm apart with anchors appropriate to the wall and load. Check for hidden utilities before drilling. Use 3.5–4 mm shanks and 7–8.5 mm heads. Start with ${(plate + 0.2).toFixed(1)} mm under each head and adjust for a snug fit. Fit the lower Ø${mount.entry} mm openings over the heads and slide down ${mount.travel} mm into the ${mount.slot} mm slots.
+## Print and check the fit
 
-4. Use one ${ledSpec.part} white LED on a separate Ø10 × 1 mm round PCB with rear contacts inside the Ø5 mm bore. Use the manufacturer footprint (two 0.8 × 0.8 mm pads with 0.85 mm gap). Center the LED horizontally, long axis left to right. Solder the LED and leads before mounting. Use an external regulated 20 mA constant-current LED driver with suitable voltage compliance (3.3 V typical, 4 V maximum forward drop at 20 mA). Observe polarity. Never connect directly to 5 V or mains.
+The wall plate and front cover fit every design. Sides fit only designs with the same ${height} mm LED distance.
 
-Use two enamelled copper wires, each 0.2 mm thick (SWG 36 or AWG 32). Scrape and tin their ends. Looking at the wall, this design hides them in the bottom ${corner} corner, where the picture is darkest. The front cover has the same groove for both bottom corners, with the grooves pointing down. While you look at the inside of the cover, left and right are swapped, so use the groove on your ${corner === "left" ? "right" : "left"}. Feed the wires through the ${(lid(height) - height - stackDepth).toFixed(2)} mm post, then push them along the groove and under the rim. The ramp at the end turns them up through the corner hole. Hold them in the groove with a drop of glue. Glue only the PCB to the post. The LED lens must face the wall. Its position decides how sharp and complete the outer shadow is, so check it before the glue sets: lay a straight edge across the rim of the front cover, and the front of the lens should sit ${(joint.rimHeight - lid(0) - ledSpec.lightCenter).toFixed(2)} mm below it. Up to 0.15 mm closer to the straight edge is fine. If it sits any deeper, add a thin paper shim under the board, because a deep LED cuts off the outer shadow. If it sits too high, sand the end of the post. Keep glue off the lens and provide strain relief.
+1. Load parts as supplied in mm, rims up and side pegs up.
+2. Set variable line width, 0.08 mm layers and solid fill.
+3. Check thin features and sloped cuts in the slicer.
+4. Print the wall plate and one side.
+5. Clear any stringing from the two slits at each end of the side.
+6. Remove sagging strands from the socket roofs in the wall plate. Each side’s four rectangular keys bear the load against these roofs, setting the LED distance.
+7. Press one end straight into the wall plate until it clicks. Each end has a springy latch.
+8. Release it again with a thin flat screwdriver in the narrow gap at the very edge of the side, beside the wall plate. Take a side off, at the end of this guide, explains the twist.
+9. Print the front cover and remaining three sides.
+10. Clear the side slits and front cover socket roofs as before.
 
-5. Dots on the inside of each side give its number. Looking at the wall, fit ${names.map((name, i) => `${name}: side ${i + 1}`).join(", ")}. The end with the dots goes against the front cover. Line up the pegs with the sockets in the wall plate and front cover, then press each end straight in until it clicks. Before you fit the last side, pass both wires through the hole in the bottom ${corner} corner of the wall plate. After the last side clicks in, pull the slack out gently from behind. The wires should run straight, one behind the other, because thick, loose or side-by-side wires cast a darker line. The preview already includes their thin line. Hold them behind the plate with a small piece of tape.
+## Put up the wall screws
 
-The groove across the back of the wall plate hides the wires. Lead them out sideways at either edge, flat against the wall. To hide them completely, drill a hole in the wall anywhere behind this groove (marked on the template) and pass them through it. Check for hidden cables and pipes first. Leave some slack so that the box can still lift off the wall screws.
+1. Print Wall template.svg at 100%.
+2. Check that the printed scale measures 20 mm.
+3. Mark two level screw centers ${mountSpacing} mm apart.
+4. Mark a hole anywhere behind the template’s groove marking to hide the wires completely (optional).
+5. Check for hidden cables, pipes and other utilities before drilling.
+6. Drill the marked holes.
+7. Fit the anchors.
+8. Install the screws with ${(plate + 0.2).toFixed(1)} mm under each head to start.
 
-6. To take a side off, switch off the power and lift the box off its wall screws first. Each end of a side has a narrow gap at its very edge, beside the front cover or wall plate, and a second slit a little further in. Slide a thin flat screwdriver into the edge gap, about 10 mm to one side of the middle. Twist gently to push the springy strip away from the cover and lift that end. Then do the same at the wall plate. The other sides stay in place. Sides made for a different LED distance do not fit.`;
+## Wire the LED
+
+Warning: Never connect the LED directly to 5 V or mains. Observe polarity at the LED and driver.
+
+1. Center the LED on the PCB with its long axis running left to right.
+2. Solder the LED to the pads.
+3. Scrape the enamel off both ends of each wire.
+4. Tin the bare ends.
+5. Solder the wires to the rear contacts.
+
+## Fit the LED
+
+Facing the wall, use the bottom ${corner} corner for the wires. The picture is darkest there.
+
+1. Turn the cover’s inside toward you with both bottom corner grooves pointing down. Left and right are reversed.
+2. Feed both wires through the ${(lid(height) - height - stackDepth).toFixed(2)} mm post.
+3. Press them into the groove on your ${corner === "left" ? "right" : "left"} and under the rim. The ramp turns them up through the corner hole.
+4. Secure the wires in the groove with a drop of glue.
+5. Provide strain relief for the wires.
+6. Glue only the PCB to the post with the lens facing the wall. Keep glue off the lens.
+
+## Check the lens height
+
+Check before the glue sets. Lens height affects sharpness. A deep lens cuts off the outer shadow.
+
+1. Lay a straight edge across the front cover rim.
+2. Check that the lens front sits ${(joint.rimHeight - lid(0) - ledSpec.lightCenter).toFixed(2)} mm below it. Up to 0.15 mm closer is fine.
+3. Add a thin paper shim under the board if the lens sits too deep.
+4. Sand the end of the post if the lens sits too high.
+5. Recheck the gap after any adjustment.
+
+## Test the light
+
+1. Connect the wires to the switched-off driver, matching polarity.
+2. Switch on the driver. The LED should light up white.
+3. Switch off the driver.
+4. Disconnect the wires from the driver.
+
+Note: The wall takes the color of the fitted LED. The app’s preview color doesn’t change it. A different LED can change brightness and sharpness.
+
+## Join the sides
+
+The box snaps together without screws or glue.
+
+1. Find each side’s number. It is the number of dots on the inside.
+2. As you face the wall, the places are ${names.map((name, i) => `${name}: side ${i + 1}`).join(", ")}.
+3. Point the dotted ends toward the front cover.
+4. Line up the first side’s pegs with the sockets in the wall plate and front cover.
+5. Press each end straight in until it clicks.
+6. Fit two more sides the same way.
+7. Pass both wires through the hole in the bottom ${corner} corner of the wall plate.
+8. Snap in the last side.
+9. Pull the slack gently from behind the plate.
+10. Check that the wires run straight, one behind the other as seen from the LED. The preview includes their thin line. Thick, loose or side-by-side wires cast a darker line.
+11. Secure them behind the plate with a small piece of tape.
+
+## Hang the box
+
+1. Lay the wires in the groove across the back of the wall plate.
+2. Lead them out sideways at either edge, flat against the wall, or through the hole you drilled behind the groove.
+3. Leave enough slack to lift the box off the screws.
+4. Fit the lower Ø${mount.entry} mm openings over the screw heads.
+5. Slide the box down ${mount.travel} mm into the ${mount.slot} mm slots.
+6. If the box is loose or will not slide down, lift it off, turn the screws a little and try again until it fits snugly.
+7. Reconnect the wires to the switched-off driver, matching polarity.
+8. Switch on the driver.
+
+## Take a side off
+
+1. Switch off the power.
+2. Lift the box off the wall screws.
+3. Find the narrow edge gap beside the front cover. Skip the second slit farther in.
+4. Slide a thin flat screwdriver into the edge gap about 10 mm to one side of the middle.
+5. Twist gently to push the springy strip away from the cover.
+6. Lift that end of the side.
+7. Repeat at the wall plate. The other sides stay in place.
+`;
 }
 export function archive(items: ReturnType<typeof parts>, instructions: string) {
   const files: Record<string, Uint8Array> = {

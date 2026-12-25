@@ -20,7 +20,7 @@ The crop preview checks all six printable meshes and simulates their projection 
 
 **Automatic LED placement** compares distances from 60 to 90 mm in 6 mm steps in a local worker. It excludes distances that put the rim beyond the LED’s ±80° half-intensity angle. It samples rays through each panel pattern, including support bridges, and ranks the results by shadow overlap with a small bonus for sharper outer edges. It uses the highest-ranked design that passes mesh and projection checks. The preview, panel cuts, box depth and exported assembly instructions use that distance. Use the LED position in the assembly instructions for your particular print.
 
-**Projection diameter** sets the intended width of the light circle on that same wall. The default 75 cm circle is 12.5 times the width of the 60 mm face. The editor supports 32–90 cm subject to projection checks. The preview automatically fits the circle to the screen. At 90 mm the central blocked square is about 6.6 cm across, so it occupies a larger fraction of a smaller projection. Changing these dimensions requires printing the updated parts.
+**Projection diameter** sets the intended width of the light circle on that same wall. The default 73 cm circle is about 12 times the width of the 60 mm face. The editor supports 32–90 cm subject to projection checks. The preview automatically fits the circle to the screen. At 90 mm the central blocked square is about 6.6 cm across, so it occupies a larger fraction of a smaller projection. Changing these dimensions requires printing the updated parts.
 
 The editor limits the sliders when the entire light or dark region would be hidden. Each proposed setting must also pass mesh and simulated shadow checks. While checking, the editor shows a quick estimate and then a simulated preview before the final 4K render. If the change fails, the controls and exports return to the last verified design.
 
@@ -80,12 +80,12 @@ The default white simulation uses the typical 20 mA intensity and the angular pa
 | Zoro / Throne example             | Same shadow area |
 | --------------------------------- | ---------------- |
 | As designed                       | 97% / 96%        |
-| LED 0.15 mm too close to the wall | 94% / 92%        |
-| LED 0.15 mm too far from the wall | 92% / 90%        |
-| LED 0.3 mm too far from the wall  | 80% / 77%        |
-| LED 0.3 mm off center             | 94% / 91%        |
+| LED 0.15 mm too close to the wall | 95% / 92%        |
+| LED 0.15 mm too far from the wall | 93% / 90%        |
+| LED 0.3 mm too far from the wall  | 82% / 77%        |
+| LED 0.3 mm off center             | 95% / 91%        |
 
-The LED position matters most. The post therefore holds the lens 0.15 mm forward of the calculated light center. The datasheet does not say how much light leaves the sides of the lens, so this offset is inferred, not measured. If all of it left the front face, the scores would be 93% / 91%. The latches hold the cover at a fixed distance, and the assembly guide explains how to check it with a straight edge.
+The LED position matters most. The post therefore holds the lens 0.15 mm forward of the calculated light center. The datasheet does not say how much light leaves the sides of the lens, so this offset is inferred, not measured. If all of it left the front face, the scores would be 94% / 91%. The latches hold the cover at a fixed distance, and the assembly guide explains how to check it with a straight edge.
 
 Rebuilding the sides from 0.1 mm layers and 0.4 mm lines kept 98–99% of the shadow area. Lines printed 0.05 mm too wide kept 95–96%, and 0.2 mm layers 96–97%.
 

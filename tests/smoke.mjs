@@ -87,10 +87,19 @@ try {
   assert.equal(await upload.count(), 1);
   const face = await p.locator(".cover").boundingBox();
   const disc = await p.locator(".light").boundingBox();
-  assert.ok(Math.abs(face.width / disc.width - 0.08) < 0.001);
+  assert.ok(Math.abs(face.width / disc.width - 60 / 730) < 0.001);
   const initial = await p.locator(".measure").textContent();
   console.log(initial);
+  assert.match(initial, /73 cm/);
   assert.match(initial, /(8[5-9]|9[0-9])% shadow overlap/);
+  assert.equal(await p.locator(".swatches input").inputValue(), "#00ff1e");
+  assert.deepEqual(
+    await p
+      .locator("aside [role=slider]")
+      .evaluateAll((all) => all.map((el) => el.ariaValueNow)),
+    ["75", "79", "73"],
+  );
+  await saveProjection("Zoro");
   await p.screenshot({ path: join(dir, "sample.png") });
   await p.context().setOffline(true);
   const tooltip = p.getByRole("tooltip");
@@ -118,12 +127,6 @@ try {
   assert.match(instructions, /Kingbright APT1608QWF\/D/);
   assert.match(instructions, /7.40 mm post/);
   assert.match(instructions, /20 mA/);
-  assert.equal(
-    await p
-      .getByRole("button", { name: "White LED", exact: true })
-      .getAttribute("aria-pressed"),
-    "true",
-  );
   assert.match(instructions, /until it clicks/);
   assert.match(instructions, /out sideways at either edge/);
   assert.doesNotMatch(instructions, /M2/);
@@ -184,7 +187,7 @@ try {
   );
   await p.getByTitle("Reset settings").click();
   await verified.waitFor();
-  assert.equal(await diameter.getAttribute("aria-valuenow"), "75");
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "73");
   const light = p.locator(".light");
   const white = await light.evaluate(
     (el) => getComputedStyle(el).backgroundImage,
@@ -301,6 +304,14 @@ try {
     await p.getByText("3D model").getAttribute("aria-pressed"),
     "true",
   );
+  await p.getByRole("button", { name: "Assembly guide" }).click();
+  const guideDialog = p.getByRole("dialog", { name: "Assembly guide" });
+  for (const title of ["What you need", "Join the sides", "Take a side off"])
+    await guideDialog.getByRole("heading", { name: title }).waitFor();
+  assert.doesNotMatch(await guideDialog.innerText(), /##|undefined|NaN/);
+  assert.ok((await guideDialog.locator("ol > li").count()) > 40);
+  await p.screenshot({ path: join(dir, "guide.png") });
+  await guideDialog.getByRole("button", { name: "Close" }).click();
   await p.setViewportSize({ width: 390, height: 844 });
   await checkDimensions();
   await upload.setInputFiles(fixture);
@@ -376,10 +387,10 @@ try {
   const simulated = simulate(
     [...assembly(reloaded, height, false), ...wires(height, corner)],
     height,
-    750,
+    730,
     HD,
   );
-  const expected = shade(penumbra(simulated, height, 750), height, 750);
+  const expected = shade(penumbra(simulated, height, 730), height, 730);
   const packed = await p.locator(".wall canvas").evaluate(async (c) => {
     if (
       c.width !== 4096 ||

@@ -306,6 +306,43 @@ dialog p {
   margin-top: 16px;
   color: #ccc;
 }
+.guide {
+  max-width: min(640px, 94vw);
+  padding-top: 0;
+}
+.guide h2 {
+  position: sticky;
+  top: 0;
+  padding: 20px 0 14px;
+  background: #222226;
+}
+.guide h3 {
+  margin-top: 30px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.guide :is(ol, ul) {
+  margin-top: 12px;
+  padding-left: 26px;
+  color: #ccc;
+}
+.guide ol {
+  list-style: decimal;
+}
+.guide ul {
+  list-style: disc;
+}
+.guide li + li {
+  margin-top: 8px;
+}
+.guide li::marker {
+  color: var(--color-primary);
+}
+.guide .callout {
+  padding: 12px 14px;
+  border-left: 3px solid var(--color-primary);
+  background: #2a2a2f;
+}
 dialog::backdrop {
   background: #0009;
 }
