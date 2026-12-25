@@ -11,7 +11,7 @@ const explanations = {
   "Invert shadow":
     "Swaps light and shadow in the artwork. Try it for a bright subject on a dark background. Transparent areas still let light through, and the box still blocks the center.",
   "Front picture":
-    "Cuts a picture into the front of the box. It glows with the same LED when the lamp is on. It needs some white filament besides the black. Turn it off for a plain front.",
+    "Adds a white panel with raised shapes to the front. When the lamp is on, the same LED shines through and the shapes turn into the picture. Turn it off for a plain front.",
   Threshold:
     "Sets the brightness cutoff. Raise it to include lighter shades in the shadow. Lower it to keep only darker details. Pure black and white stay unchanged.",
 };

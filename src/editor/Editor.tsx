@@ -47,8 +47,9 @@ import {
 } from "./analysis";
 import { projectionIssue } from "./validation";
 import { HD, excludedWidth } from "./simulator";
-import { colors, gradient, glowGradient, exportPNG } from "./projection";
-import { fronts, pictureURL } from "./fronts";
+import { colors, gradient, exportPNG, tint } from "./projection";
+import { fronts } from "./fronts";
+import { readRelief } from "./relief";
 import {
   N,
   outer,
@@ -73,7 +74,7 @@ import type { Corner } from "./led";
 import {
   unpack,
   parts,
-  coverMesh,
+  withPicture,
   render,
   download,
   guide,
@@ -167,19 +168,23 @@ export function Editor({ design }: { design: Design }) {
   // The picture belongs to the catalog design, so an added image gets a plain
   // front.
   const [showFront, setShowFront] = useState(true);
-  const [cover, setCover] = useState<{
-    mesh: ReturnType<typeof coverMesh>;
-    picture: HTMLImageElement;
-  }>();
+  const [relief, setRelief] = useState<Float32Array>();
   const hasFront = !!design.front && file === sample;
   const picture =
-    showFront && verified?.selection.file === sample ? cover : undefined;
+    showFront && verified?.selection.file === sample ? relief : undefined;
   const result = useMemo(
     () =>
-      verified?.items.map((item, i) =>
-        i === 1 && picture ? picture.mesh : item,
-      ),
+      verified && picture
+        ? withPicture(verified.items, picture)
+        : verified?.items,
     [verified, picture],
+  );
+  const glow = useMemo(
+    () =>
+      hasFront && showFront && relief
+        ? tint(relief, led).toDataURL()
+        : undefined,
+    [hasFront, showFront, relief, led],
   );
   const shownDiameter = verified?.selection.diameter ?? diameter;
   const shownHeight = verified?.height ?? maxLedHeight;
@@ -280,11 +285,9 @@ export function Editor({ design }: { design: Design }) {
   useEffect(() => {
     if (!design.front) return;
     let active = true;
-    const picture = new Image();
-    picture.src = pictureURL(design.front);
-    Promise.all([fronts[design.front](), picture.decode()])
-      .then(([source]) => {
-        if (active) setCover({ mesh: coverMesh(source.cover), picture });
+    fronts[design.front]()
+      .then((source) => {
+        if (active) setRelief(readRelief(source.relief));
       })
       .catch(() => {
         if (active) E("Cannot load the front picture. Reload to try again.");
@@ -411,7 +414,7 @@ export function Editor({ design }: { design: Design }) {
         cutaway,
         led,
         corner,
-        picture?.picture,
+        picture,
       );
     } catch {
       G(true);
@@ -432,7 +435,7 @@ export function Editor({ design }: { design: Design }) {
     !!picture,
   );
   // Export must never leave out a front picture that is still loading.
-  const waiting = hasFront && showFront && !cover;
+  const waiting = hasFront && showFront && !relief;
   return (
     <div
       className="app"
@@ -677,14 +680,12 @@ export function Editor({ design }: { design: Design }) {
               )}
               {(result || estimating) && (
                 <div className="cover" title="Front cover">
-                  {hasFront && showFront && (
-                    <div
+                  {glow && (
+                    <img
                       className="glow"
-                      style={{
-                        width: (100 * front.half) / outer + "%",
-                        background: glowGradient(led),
-                        maskImage: `url(${pictureURL(design.front!)})`,
-                      }}
+                      alt=""
+                      src={glow}
+                      style={{ width: (100 * front.half) / outer + "%" }}
                     />
                   )}
                 </div>
@@ -748,7 +749,7 @@ export function Editor({ design }: { design: Design }) {
                   shownDiameter * 10,
                   led,
                   shownHeight,
-                  picture?.picture,
+                  picture,
                 )
               }
             >

@@ -1,9 +1,8 @@
-// Builds the wall plate, the plain front cover and the covers with a glowing
-// picture. Each picture is an SVG in public/front, 106 mm wide, whose filled
-// areas glow.
+// Builds the parts that do not depend on the shadow: the wall plate, the plain
+// front cover, and the cover and LED post that go with a front picture.
 // Run `pnpm frame` after changing a joint dimension.
 import Module from "manifold-3d";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import {
   R,
   front,
@@ -18,27 +17,10 @@ import {
 import { ledSpec, stackDepth, wire } from "../src/editor/led.ts";
 import { mount } from "../src/editor/wallPlate.ts";
 
-const folder = new URL("../public/front/", import.meta.url);
-// Outlines as seen from the room, in part coordinates.
-export async function readPicture(name: string) {
-  const svg = await readFile(new URL(name + ".svg", folder), "utf8");
-  return svg
-    .match(/ d="([^"]+)"/)![1]
-    .split("Z")
-    .filter(Boolean)
-    .map((loop) =>
-      loop
-        .slice(1)
-        .split("L")
-        .map((p) => p.split(" ").map((v) => -v) as [number, number]),
-    );
-}
-
-export async function buildFrame(pictures: string[] = []) {
+export async function buildFrame() {
   const wasm = await Module();
   wasm.setup();
   const { cube, cylinder, extrude, union } = wasm.Manifold;
-  const { CrossSection } = wasm;
   const box = (x: number, y: number, z: number, at: [number, number, number]) =>
     cube([x, y, z]).translate(at);
   const block = (r: number, h: number, z: number) =>
@@ -152,38 +134,63 @@ export async function buildFrame(pictures: string[] = []) {
         [-w, plate],
       ]),
     );
-  const covers = await Promise.all(
-    pictures.map(async (name) => {
-      const { skin, black, half, wires } = front;
-      const face = skin + black;
-      const windows = new CrossSection(await readPicture(name));
-      return solidFace
-        .subtract(block(half, plate + 1, face))
-        .subtract(windows.extrude(face + 1).translate([0, 0, skin]))
-        .add(rod(4, plate + post - face / 2, 0, 0, face / 2))
-        .subtract(rod(2.5, post + 1, 0, 0, plate))
-        .subtract(
-          corners([
-            [-w, plate],
-            [half, plate],
-            [half, plate + wires],
-            [-w, plate + wires],
-          ]),
-        )
-        .subtract(
-          corners([
-            [half * Math.SQRT2 - 2, plate - groove],
-            [near, plate - groove],
-            [far, plate],
-            [far, top],
-            [near, top],
-            [near, plate],
-            [half * Math.SQRT2 - 2, plate],
-          ]),
-        );
-    }),
+  // The picture panel drops in from behind onto a lip and clicks under ridges.
+  const { ridge, pin, wires } = front;
+  const inner = R - joint.clearance - joint.rimWidth;
+  const low = front.back + ridge.gap;
+  const ridges = [0, 180].flatMap((turn) =>
+    [-ridge.x, ridge.x].map((x) =>
+      extrude(
+        [
+          [
+            [-0.5, low],
+            [ridge.depth, low],
+            [ridge.depth, low + 0.3],
+            [0, low + 0.3 + ridge.depth],
+            [-0.5, low + 0.3 + ridge.depth],
+          ],
+        ],
+        ridge.width,
+      )
+        .rotate([90, 0, -90])
+        .translate([x + ridge.width / 2, inner, 0])
+        .rotate([0, 0, turn]),
+    ),
   );
-  return [wall, cover, ...covers].map((solid) => {
+  const pictureCover = solidFace
+    .subtract(block(front.opening, plate + 2, -1))
+    .subtract(block(inner, plate, front.lip))
+    .add(union(ridges))
+    .subtract(
+      corners([
+        [inner * Math.SQRT2 - 2, front.back + wires[0]],
+        [near, front.back + wires[0]],
+        [far, front.back + wires[0] + groove],
+        [far, top],
+        [near, top],
+        [near, front.back + wires[1]],
+        [inner * Math.SQRT2 - 2, front.back + wires[1]],
+      ]),
+    );
+  // It prints with the seat of the LED board down. Slots on all four diagonals
+  // let the pin go in any way round.
+  const length = plate + post - front.back;
+  const slot = wires[1] - wires[0];
+  const postPart = rod(4, length, 0, 0, 0)
+    .add(block(pin.half, pin.length + 1, length - 1))
+    .subtract(rod(2.5, length - wires[0] + 1, 0, 0, -1))
+    .subtract(
+      union(
+        [45, 135].map((turn) =>
+          box(12, w, slot, [-6, -w / 2, length - wires[1]]).rotate([
+            0,
+            0,
+            turn,
+          ]),
+        ),
+      ),
+    );
+  return [wall, cover, pictureCover, postPart].map((solid) => {
     if (solid.status() !== "NoError" || solid.genus() < 0)
       throw Error("Invalid frame part");
     const mesh = solid.getMesh();
@@ -195,21 +202,15 @@ export async function buildFrame(pictures: string[] = []) {
 }
 
 if (import.meta.main) {
-  const pictures = (await readdir(folder)).map((f) => f.replace(".svg", ""));
-  const [wallPlate, frontCover, ...covers] = await buildFrame(pictures);
-  const out = new URL("../src/editor/", import.meta.url);
-  const note = "// Generated by scripts/frame.ts. Do not edit.\n";
+  const names = ["wallPlate", "frontCover", "pictureCover", "ledPost"];
+  const parts = await buildFrame();
   await writeFile(
-    new URL("frame.ts", out),
-    `${note}export const wallPlate = ${JSON.stringify(wallPlate)};
-export const frontCover = ${JSON.stringify(frontCover)};
-`,
+    new URL("../src/editor/frame.ts", import.meta.url),
+    "// Generated by scripts/frame.ts. Do not edit.\n" +
+      names
+        .map(
+          (name, i) => `export const ${name} = ${JSON.stringify(parts[i])};\n`,
+        )
+        .join(""),
   );
-  for (const [i, name] of pictures.entries())
-    await writeFile(
-      new URL(`fronts/${name}.ts`, out),
-      `${note}// prettier-ignore
-export const cover = ${JSON.stringify(covers[i])};
-`,
-    );
 }

@@ -70,6 +70,7 @@ try {
     designs.filter((d) => d.group === "Faith").length,
   );
   await p.getByRole("link", { name: "Buddha in a lotus" }).click();
+  await p.getByText("Open in the editor").waitFor();
   assert.equal(
     await p.locator('link[rel="canonical"]').getAttribute("href"),
     site + "/catalog/buddha",

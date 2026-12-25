@@ -46,7 +46,12 @@ function solid(mesh: T.Mesh): Manifold {
 const overlap = (a: Manifold, b: Manifold) => a.intersect(b).volume();
 
 test("the committed frame matches its generator", async () => {
-  assert.deepEqual(await buildFrame(), [frame.wallPlate, frame.frontCover]);
+  assert.deepEqual(await buildFrame(), [
+    frame.wallPlate,
+    frame.frontCover,
+    frame.pictureCover,
+    frame.ledPost,
+  ]);
 });
 for (const [height, diameter] of [
   [60, 320],

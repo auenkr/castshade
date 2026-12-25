@@ -1,5 +1,6 @@
 import { front, outer } from "./geometry.ts";
 import { exposure, lightLevel, wallRGB } from "./lighting.ts";
+import { passes } from "./relief.ts";
 export const colors = [
   ["Warm white", "#ffcf8a"],
   ["White", "#fffaf4"],
@@ -9,21 +10,23 @@ export const colors = [
   ["Rose", "#ff7396"],
 ];
 // The color of a surface that shows the LED's light at this level, from 0 to 1.
-function lit(led: string, level: number) {
-  const rgb = led
+const channels = (color: string) =>
+  color
     .slice(1)
     .match(/../g)!
     .map((c) => parseInt(c, 16));
+function lit(rgb: number[], level: number) {
   const white = 0.23 * level * level;
-  const channels = rgb.map((v, j) =>
+  return rgb.map((v, j) =>
     Math.round(wallRGB[j] + level * (v + (255 - v) * white - wallRGB[j])),
   );
-  return "rgb(" + channels.join(",") + ")";
 }
 export function stops(led: string, height: number, diameter: number) {
+  const rgb = channels(led);
   return Array.from({ length: 49 }, (_, i) => {
     const at = i / 48;
-    return { at, color: lit(led, lightLevel(at, height, diameter)) };
+    const color = lit(rgb, lightLevel(at, height, diameter));
+    return { at, color: `rgb(${color.join(",")})` };
   });
 }
 export function gradient(led: string, height: number, diameter: number) {
@@ -35,42 +38,33 @@ export function gradient(led: string, height: number, diameter: number) {
     ")"
   );
 }
-// How bright the front picture looks next to the wall, at the same exposure.
-// Tracing light through the exported cover gives 5.8 lux behind the center of the
-// picture and 3.5 lux at its corners (tests/frontLight.test.ts). 0.64 mm of
-// white plastic is assumed to pass 40% of it. The wall is taken to reflect 80%.
-const passes = 0.4 / 0.8;
-export const frontLux = { center: 5.8, corner: 3.5 };
-function frontColors(led: string) {
-  return [frontLux.center, frontLux.corner].map((lux) =>
-    lit(led, exposure(passes * lux)),
-  );
-}
-export function glowGradient(led: string) {
-  return `radial-gradient(farthest-corner, ${frontColors(led).join(", ")})`;
-}
-// The glowing parts of the picture in the color of the LED.
-export function tint(
-  picture: HTMLImageElement,
-  led: string,
-  size: number,
-  unlit?: string,
-) {
+// Light that reaches the back of the front picture, in lux, every 10 mm from the
+// middle. tests/frontLight.test.ts traces it through the exported parts. The
+// first value is for the rim of the post, which covers the inner 4 mm. The last
+// one lies past the corners and only continues the trend.
+export const frontLux = [3.3, 6.5, 6.2, 5.9, 5.5, 4.9, 4.3, 3.5, 2.7];
+// The lit picture in the color of the LED, at the exposure of the wall. The wall
+// is taken to reflect 80%.
+export function tint(relief: Float32Array, led: string) {
+  const side = front.cells + 1,
+    cell = (2 * front.half) / front.cells;
   const c = document.createElement("canvas");
-  c.width = c.height = size;
+  c.width = c.height = side;
   const ctx = c.getContext("2d")!;
-  ctx.drawImage(picture, 0, 0, size, size);
-  ctx.globalCompositeOperation = "source-atop";
-  const mid = size / 2;
-  const fall = ctx.createRadialGradient(mid, mid, 0, mid, mid, mid * 1.4142);
-  frontColors(led).forEach((color, i) => fall.addColorStop(i, color));
-  ctx.fillStyle = fall;
-  ctx.fillRect(0, 0, size, size);
-  if (unlit) {
-    ctx.globalCompositeOperation = "destination-over";
-    ctx.fillStyle = unlit;
-    ctx.fillRect(0, 0, size, size);
-  }
+  const image = ctx.createImageData(side, side);
+  const rgb = channels(led);
+  relief.forEach((thickness, i) => {
+    const x = (i % side) * cell - front.half,
+      y = Math.floor(i / side) * cell - front.half;
+    const at = Math.hypot(x, y) / 10,
+      k = Math.floor(at);
+    const lux = frontLux[k] + (at - k) * (frontLux[k + 1] - frontLux[k]);
+    // Light spreads sideways in the plastic, which softens the edge of the post.
+    const open = Math.min(1, Math.max(0, (10 * at - 3) / 2));
+    const level = exposure((passes(thickness) * lux * open) / 0.8);
+    image.data.set([...lit(rgb, level), 255], 4 * i);
+  });
+  ctx.putImageData(image, 0, 0);
   return c;
 }
 export function exportPNG(
@@ -78,7 +72,7 @@ export function exportPNG(
   diameter: number,
   led: string,
   height: number,
-  picture?: HTMLImageElement,
+  relief?: Float32Array,
 ) {
   const c = document.createElement("canvas");
   const size = mask.width,
@@ -97,8 +91,8 @@ export function exportPNG(
   ctx.drawImage(mask, mid - r, mid - r, 2 * r, 2 * r);
   const w = (2 * r * outer) / diameter;
   const cover = ctx.createLinearGradient(mid - w, mid - w, mid + w, mid + w);
-  cover.addColorStop(0, picture ? "#312e31" : "#484343");
-  cover.addColorStop(1, picture ? "#262326" : "#302d30");
+  cover.addColorStop(0, relief ? "#312e31" : "#484343");
+  cover.addColorStop(1, relief ? "#262326" : "#302d30");
   ctx.fillStyle = cover;
   ctx.beginPath();
   ctx.roundRect(mid - w, mid - w, w * 2, w * 2, w * 0.06);
@@ -106,10 +100,10 @@ export function exportPNG(
   ctx.strokeStyle = "#ffffff22";
   ctx.lineWidth = size / 1000;
   ctx.stroke();
-  if (picture) {
+  if (relief) {
     const half = (w * front.half) / outer;
     ctx.drawImage(
-      tint(picture, led, Math.ceil(2 * half)),
+      tint(relief, led),
       mid - half,
       mid - half,
       2 * half,

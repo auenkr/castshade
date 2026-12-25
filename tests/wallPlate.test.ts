@@ -96,7 +96,7 @@ test("example downloads contain the current wall plate", () => {
     const files = unzipSync(readFileSync(`example/${name}.zip`));
     assert.equal(
       Object.keys(files).filter((f) => f.endsWith(".stl")).length,
-      6,
+      name === "Castshade" ? 8 : 6, // with a front picture
     );
     assert.ok(plate.equals(files["Wall plate.stl"]));
   }

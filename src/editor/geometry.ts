@@ -59,15 +59,27 @@ export const seal = {
   depth: 0.8,
   cells: 3 * fine,
 } as const;
-// A front cover with a glowing picture. The white first layers cover the whole
-// face, and the picture is cut through the black layers behind them.
+// A front with a glowing picture has two more parts: a white panel whose
+// thickness forms the picture, and a post for the LED. Heights in the cover run
+// from its outside face.
 export const front = {
-  skin: 0.64, // white, so eight layers
-  black: 0.64, // thin, so light also reaches the narrow gaps
-  half: 53, // half the width of the picture, just inside the rim
-  // The wires leave the post this high above the inside face, so they pass well
-  // behind the picture and do not show in it.
-  wires: 2,
+  half: 51, // half the width of the picture
+  cells: 340, // 0.3 mm each, finer than a line from the nozzle
+  thin: 0.64, // the brightest spots
+  thick: 3, // the darkest spots
+  unit: 0.02, // of the stored thickness
+  edge: 2.4, // flat border around the picture
+  margin: 0.05, // step between the picture and its border
+  size: 53.25, // half the width of the panel
+  opening: 51.3,
+  lip: 0.8, // holds the border of the panel
+  back: 3.2, // inside face of the panel
+  // Ridges on two sides of the ring that the panel clicks behind.
+  ridge: { x: 26, width: 12, depth: 0.4, gap: 0.05 },
+  // The square pin of the post plugs into the back of the panel.
+  pin: { half: 2.5, length: 1.5, fit: 0.1, room: 0.1 },
+  // The wires leave the post this far behind the panel, so they do not show.
+  wires: [2, 4],
 } as const;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [

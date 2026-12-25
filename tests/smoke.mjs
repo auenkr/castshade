@@ -27,7 +27,7 @@ try {
   const verified = p.getByText("Mesh verified");
   const generate = p.getByText("Generate shadow");
   const upload = p.locator("input[type=file]:not([aria-label])");
-  const save = async (name) => {
+  const save = async (name, prints = 6) => {
     const dl = p.waitForEvent("download");
     await p.getByText("Export STL").click();
     const path = join(dir, name + ".zip");
@@ -35,10 +35,10 @@ try {
     const files = unzipSync(await readFile(path));
     assert.equal(
       Object.keys(files).filter((f) => f.endsWith(".stl")).length,
-      6,
+      prints,
     );
     assert.ok(files["Wall template.svg"]);
-    assert.equal(Object.keys(files).length, 8);
+    assert.equal(Object.keys(files).length, prints + 2);
     return files;
   };
   const saveProjection = async (name) => {
@@ -90,7 +90,7 @@ try {
     await p.locator(".source b").innerText(),
     "Three-sword swordsman",
   );
-  assert.equal(await p.locator(".wall .cover img").count(), 0);
+  assert.equal(await p.locator(".wall .cover img:not(.glow)").count(), 0);
   assert.equal(await upload.count(), 1);
   const face = await p.locator(".cover").boundingBox();
   const disc = await p.locator(".light").boundingBox();
@@ -117,8 +117,8 @@ try {
         await (await fetch("data:image/png;base64," + data)).blob(),
       );
       const c = new OffscreenCanvas(1, 1);
-      // Parchment between the heading and the portrait, 12 mm above center.
-      c.getContext("2d").drawImage(image, -2048, -(2048 - (12 / 730) * 3850));
+      // Parchment beside the portrait, 43 mm right of the center.
+      c.getContext("2d").drawImage(image, -(2048 + (43 / 730) * 3850), -2048);
       return [...c.getContext("2d").getImageData(0, 0, 1, 1).data];
     }, png.toString("base64"));
   };
@@ -150,14 +150,23 @@ try {
   await tooltip.waitFor();
   await p.keyboard.press("Escape");
   await tooltip.waitFor({ state: "hidden" });
-  const original = await save("sample");
-  assert.ok(original["Front cover.stl"].length > 1e6);
-  assert.ok(plainFront["Front cover.stl"].length < 2e5);
+  const original = await save("sample", 8);
+  assert.ok(original["Front picture.stl"].length > 1e6);
+  assert.ok(original["LED post.stl"]);
+  assert.ok(!plainFront["Front picture.stl"] && !plainFront["LED post.stl"]);
+  assert.notDeepEqual(
+    original["Front cover.stl"],
+    plainFront["Front cover.stl"],
+  );
   assert.deepEqual(original["Top.stl"], plainFront["Top.stl"]);
   assert.deepEqual(original["Wall plate.stl"], plainFront["Wall plate.stl"]);
   const instructions = new TextDecoder().decode(original["Assembly.txt"]);
   assert.match(instructions, /Kingbright APT1608QWF\/D/);
-  assert.match(instructions, /7.40 mm post/);
+  assert.match(instructions, /Glue the square pin of the LED post/);
+  assert.match(
+    new TextDecoder().decode(plainFront["Assembly.txt"]),
+    /7.40 mm post/,
+  );
   assert.match(instructions, /20 mA/);
   assert.match(instructions, /until it clicks/);
   assert.match(instructions, /out sideways at either edge/);
@@ -205,7 +214,7 @@ try {
     await p.locator("body").innerText(),
     /Degenerate face|Duplicate edge/,
   );
-  const small = await save("32cm");
+  const small = await save("32cm", 8);
   assert.match(new TextDecoder().decode(small["Assembly.txt"]), /32 cm/);
   await diameter.press("End");
   await verified.waitFor();

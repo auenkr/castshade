@@ -53,13 +53,18 @@ The run between the rings crosses the light. The wires sit one behind the other 
 
 ## Front picture
 
-A catalog design can have a picture that glows on the front of the box, such as the wanted poster of the default design. **Front picture** switches it off. Images that you add get a plain front.
+A catalog design can have a picture on the front of the box, such as the wanted poster of the default design. It is a white panel, 0.64 to 3 mm thick, with raised shapes. When the lamp is on, light passes through: thin spots look bright and thick spots dark, so the shapes turn into the picture with its shading. This is called a lithophane. It shows shades of the LED's color, not the colors of the original. **Front picture** switches it off. Images that you add get a plain front.
 
-There is no second light. The LED faces the wall plate, whose inside is white, and the light that comes back reaches the cover. The cover starts with 0.64 mm of white, which spans the whole face. The picture is cut through 0.64 mm of black behind it, so loose pieces such as letters need no bridges. Each of the two parts takes one filament change: the wall plate from black to white at 2 mm, the cover from white to black at 0.64 mm. The wires cross about 2 mm behind the picture, so they do not draw a line on it. The post stands on a black part of the picture.
+There is no second light. The LED faces the wall plate, whose inside is white, and the light that comes back reaches the panel. A front picture adds two prints:
 
-[tests/frontLight.test.ts](tests/frontLight.test.ts) traces light through the exported files. It finds 5–6 lux behind the middle of the picture and about 3.5 lux at its corners. If the white layer passes 40% of that, the picture is about as bright as the lit wall some 16 cm from the center. The preview uses these values. The white surfaces raise the stray light in the shadow from 0.1–0.3% to at most about 1% of the light beside it. The outline of the shadow does not change. How much light the white layer passes depends on the filament, so print a small test piece first.
+- The **front picture** prints in white, flat on its back with the shapes up. It drops into an open front cover from behind and clicks under four ridges.
+- The **LED post** is part of the plain cover, but separate here. Its square pin plugs into the back of the panel with a drop of glue.
 
-Pictures are SVG files in [public/front](public/front), 106 mm wide, whose filled areas glow. Keep a circle of at least 8.2 mm in the middle black, and lines and gaps at least 0.4 mm wide. Then add the name to [src/editor/fronts](src/editor/fronts/index.ts), run `pnpm frame` and set `front` for the design in the catalog. The wanted poster was traced from a picture that the project owner supplied. The character and the poster belong to their rights holders, so do not sell prints of it.
+Only the wall plate needs a filament change, from black to white at 2 mm. The wires cross 2–4 mm behind the panel, so they do not draw a clear line on it. The post hides the light behind the middle of the picture, which is why the bandana sits there.
+
+[tests/frontLight.test.ts](tests/frontLight.test.ts) checks that the parts fit and traces light through the exported files. It finds about 6 lux behind most of the picture, 3.5 lux near its corners and 3 lux beside the post. The preview uses these values and assumes that 0.64 mm of white plastic passes 40% of the light, with the same share lost in every further 0.64 mm. The brightest spots then look about as bright as the lit wall some 16 cm from the center. The picture suits a dim room and is faint in daylight. The white surfaces raise the stray light in the shadow from 0.1–0.3% to 0.6–1.6% of the light beside it. The outline of the shadow does not change. Filaments differ a lot in how much light they pass, and nothing here has been printed yet, so print the panel first and hold it against a lamp.
+
+To add a picture, run `node scripts/relief.mjs <name> <image> [x y size]`, add the name to [src/editor/fronts](src/editor/fronts/index.ts) and set `front` for the design in the catalog. Put a dark spot in the middle. The wanted poster was converted from a picture that the project owner supplied, with one line of text moved so that the poster fits a square. The character and the poster belong to their rights holders, so do not sell prints of it.
 
 ## Strength
 
@@ -73,7 +78,7 @@ Each side is 2 mm thick and has two diagonal braces that lean in opposite direct
 | Loki                 | 0.2 mm   | 8 MPa       |
 | Nearly blank artwork | 0.33 mm  | 6 MPa       |
 
-This treats the front cover as rigid. That holds for loads in its plane, but a front picture is only 0.64–1.28 mm thick. As a clamped plate of the white layer alone, its middle would give about 0.3 mm for each newton (100 g) pressed on it. It springs back, but handle the box by its edges.
+This treats the front cover as rigid. That holds for loads in its plane, but a front picture is as thin as 0.64 mm in places. A clamped plate that thin all over would give about 0.3 mm for each newton (100 g) pressed on its middle. The LED sits on the panel, so handle the box by its edges.
 
 The model merges 2 × 2 cells of the cut grid and scales their stiffness by how much of them is solid. Printed PLA typically fails around 50 MPa. Use these figures to compare designs. Peak stress is read at the element corners and rises on a finer mesh, so treat it as an estimate. The model leaves out play in the joints, the latch slits, flex of the plate and cover, latch release, brace buckling, layer adhesion and drops. Joint play can exceed the movement shown. No print has been load tested. [tests/joints.test.ts](tests/joints.test.ts) intersects the solid parts to check that nothing collides, that every latch blocks its side until released and that each side then lifts out alone, both straight and one end at a time.
 
@@ -83,7 +88,7 @@ In a plane-stress model with E = 2 GPa, each 40 mm latch strip bends 0.45 mm wit
 
 Use one white [Kingbright APT1608QWF/D](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608QWF-D.pdf) facing the wall, with the long axis horizontal. The design assumes a separate round PCB, 10 mm in diameter and 1 mm thick, with rear contacts within the bore. The 7.4 mm post, 1 mm board and 0.75 mm package place the front of the lens 9.15 mm from the inside face of the cover, 0.85 mm below the edge of the ring. Glue the board to the post. Check your actual stack including solder and glue before final assembly. Use an external 20 mA constant-current driver and keep mains power outside the box. The LED is rated at a typical 250 mcd at 20 mA. A dark room is essential.
 
-Open the 3D model and choose **See inside** to inspect the post and LED. **Explode** separates the printable parts. Download [the example ZIP](example/Castshade.zip) or export your design. Both include six STLs in mm and assembly instructions. Supply the LED, carrier PCB, insulated leads, low-voltage driver and wall screws separately.
+Open the 3D model and choose **See inside** to inspect the post and LED. **Explode** separates the printable parts. Download [the example ZIP](example/Castshade.zip) or export your design. Both include the STLs in mm: six, or eight with a front picture, and assembly instructions. Supply the LED, carrier PCB, insulated leads, low-voltage driver and wall screws separately.
 
 ## Projection geometry
 
