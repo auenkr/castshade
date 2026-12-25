@@ -24,7 +24,7 @@ export const ledSpec = {
 // other, so they cast a single thin line. Distances are from the box center.
 export const wire = {
   diameter: 0.2,
-  radius: 36, // to the middle of the corner holes
+  radius: 78.4, // to the middle of the corner holes
   apart: 0.6,
   hole: 2, // along the diagonal; as wide as the channel in the cover
   exit: 2.2, // width of the groove across the back of the wall plate

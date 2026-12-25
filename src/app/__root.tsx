@@ -1,13 +1,22 @@
 import { createRootRoute, Outlet, Link } from "@tanstack/react-router";
+import { Page } from "../site/Page";
 
 export const Route = createRootRoute({
   component: Outlet,
   notFoundComponent: () => (
-    <div className="p-8">
-      <h1>Page not found</h1>
-      <Link to="/" className="text-primary">
-        Open Castshade
-      </Link>
-    </div>
+    <Page>
+      <div className="intro">
+        <h1>Page not found</h1>
+        <p>
+          The address may be wrong, or the design may have been removed from the
+          catalog.
+        </p>
+        <p className="actions">
+          <Link to="/catalog" className="button">
+            Browse the catalog
+          </Link>
+        </p>
+      </div>
+    </Page>
   ),
 });

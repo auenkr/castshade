@@ -267,7 +267,7 @@ export function assembly(
     if (i === 1) {
       obj.rotation.y = Math.PI;
       obj.position.z = lid(height) + plate + gap;
-      obj.position.x = split ? 103 : 0;
+      obj.position.x = split ? 165 : 0;
     }
     if (i >= 2) {
       const [nx, ny] = axes[i - 2];
@@ -399,10 +399,10 @@ export function render(
   el.append(r.domElement);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(38, 1, 1, 2000);
-  const center = new T.Vector3(split ? 33 : 0, 0, height / 2);
+  const center = new T.Vector3(split ? 52 : 0, 0, height / 2);
   camera.position
     .set(
-      ...((split ? [220, 165, 338] : [160, 103, 161]) as [
+      ...((split ? [330, 250, 500] : [235, 152, 236]) as [
         number,
         number,
         number,
@@ -420,7 +420,7 @@ export function render(
   const built = assembly(items, height, split);
   scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 3));
   const electronics = ledAssembly(height, ledColor, corner, split);
-  electronics.position.set(split ? 103 : 0, 0, split ? 22 : 0);
+  electronics.position.set(split ? 165 : 0, 0, split ? 22 : 0);
   scene.add(electronics);
   const glow = new T.SpotLight(ledColor, 4200, 0, Math.PI / 2, 0.6);
   glow.position.set(

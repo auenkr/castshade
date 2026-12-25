@@ -122,7 +122,7 @@ for (const [height, diameter] of [
             assert.ok(overlap(moved, part) < 1e-3, `${corner} wire is blocked`);
         const { min, max } = wire.boundingBox();
         assert.ok(min[2] > 0.3 && max[2] < lid(height) + ledSpec.channelDepth);
-        assert.ok(Math.max(-min[0], max[0], -min[1], max[1]) < 30.01);
+        assert.ok(Math.max(-min[0], max[0], -min[1], max[1]) < 60.01);
       }
     axes.forEach(([nx, ny], side) => {
       const others = wasm.Manifold.union(
@@ -213,7 +213,7 @@ for (const [height, diameter] of [
         lid(height) - joint.rimHeight / 2,
       ]) {
         const back = place(
-          box(depth, 46, joint.rimHeight - 0.02).translate([
+          box(depth, 106, joint.rimHeight - 0.02).translate([
             R - joint.clearance - joint.rimWidth + 0.01 + depth / 2,
             0,
             z,

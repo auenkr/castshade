@@ -7,11 +7,12 @@ export default defineConfig({
   plugins: [
     tanstackRouter({
       target: "react",
+      // Keeps the editor and three.js out of the other pages.
+      autoCodeSplitting: true,
       routesDirectory: "./src/app",
       generatedRouteTree: "./src/routeTree.gen.ts",
     }),
     react(),
     tailwindcss(),
   ],
-  base: "./",
 });

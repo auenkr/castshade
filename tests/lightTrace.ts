@@ -4,7 +4,7 @@ import { unzipSync } from "fflate";
 
 export type Triangles = Float64Array; // nine numbers per triangle
 const wallPlate = 2.4,
-  half = 30; // from the drawing, in mm
+  half = 60; // from the drawing, in mm
 export const sideNames = ["Top", "Right", "Bottom", "Left"];
 
 export function readStl(bytes: Uint8Array): Triangles {
@@ -51,7 +51,7 @@ export function install(
     const h = Math.SQRT1_2,
       s = wires.corner === "left" ? -1 : 1;
     for (const sign of [-1, 1]) {
-      const along = 36 + (wires.beside ? 0 : 0.3 * sign),
+      const along = 78.4 + (wires.beside ? 0 : 0.3 * sign),
         across = wires.beside ? 0.1 * sign : 0;
       const x = s * h * (along + across),
         y = h * (across - along);

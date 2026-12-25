@@ -6,14 +6,52 @@
 - Privacy: images are processed in the browser and are not uploaded. No account is needed.
 - Output: a ZIP with six STL files in millimeters, assembly instructions and an SVG wall template. The shadow preview can be saved as a 4096 × 4096 PNG.
 - Shadow size: 32 to 90 cm in diameter, depending on the image. The default is 73 cm.
-- Box size: 60 × 60 mm face, 71.4 to 101.4 mm deep. The box hides a square of about 7 cm in the middle of the shadow.
-- Parts: a wall plate, a front cover and four sides. They join with push-fit keys and latches. Two screws hang the box on the wall.
+- Box size: 120 × 120 mm face, 71.4 to 101.4 mm deep. The box hides a square of up to about 14 cm in the middle of the shadow.
+- Parts: a wall plate, a front cover and four sides. They join with push-fit keys and latches. Two screws 64 mm apart hang the box on the wall.
 - Light: one white Kingbright APT1608QWF/D LED at 20 mA. It sits inside the front cover and faces the wall. Castshade chooses its distance from the wall, from 60 to 90 mm.
 - Wiring: two thin wires run inside the box and exit behind the wall plate.
 - Printing: matte black filament, 0.4 mm nozzle, 0.08 mm layers, solid fill.
 - Best images: bold silhouettes with clear gaps. Thin lines and low-contrast photos can lose detail.
-- Accuracy: light traced through the exported files of two example designs matched 95% and 98% of the preview's shadow area. These are calculations, not measurements of a printed lamp.
+- Accuracy: light traced through the exported files of two example designs matched 96% and 98% of the preview's shadow area. These are calculations, not measurements of a printed lamp.
+
+- Light color: each catalog design suggests a color. The parts list uses a white LED, so another color needs a colored LED in the same 1.6 × 0.8 mm package.
 
 ## Pages
 
-- [Shadow lamp generator](https://castshade.auenkr.com/): the editor, with an explanation, dimensions, printing tips and common questions below it
+- [Home](https://castshade.auenkr.com/): what a shadow lamp is, how to make one, dimensions, printing tips and common questions
+- [Editor](https://castshade.auenkr.com/editor): turns an image into a shadow lamp and exports the STL files
+- [Catalog](https://castshade.auenkr.com/catalog): designs that open in the editor with their settings. The pictures are simulations.
+
+## Catalog designs
+
+- [Three-sword swordsman](https://castshade.auenkr.com/catalog/swordsman)
+- [Nosferatu on the stairs](https://castshade.auenkr.com/catalog/nosferatu)
+- [Horned dragon](https://castshade.auenkr.com/catalog/dragon)
+- [Wolf howling at the moon](https://castshade.auenkr.com/catalog/wolf)
+- [Samurai with raised sword](https://castshade.auenkr.com/catalog/samurai)
+- [Sherlock Holmes](https://castshade.auenkr.com/catalog/sherlock)
+- [Medusa](https://castshade.auenkr.com/catalog/medusa)
+- [Lion](https://castshade.auenkr.com/catalog/lion)
+- [Shiva Nataraja](https://castshade.auenkr.com/catalog/shiva)
+- [Krishna with flute](https://castshade.auenkr.com/catalog/krishna)
+- [Buddha in a lotus](https://castshade.auenkr.com/catalog/buddha)
+- [Om](https://castshade.auenkr.com/catalog/om)
+- [Loki, god of mischief](https://castshade.auenkr.com/catalog/loki)
+- [Jolly Roger](https://castshade.auenkr.com/catalog/pirate)
+- [Cheshire Cat](https://castshade.auenkr.com/catalog/cheshire-cat)
+- [Witch on a broom](https://castshade.auenkr.com/catalog/witch)
+- [Grim Reaper](https://castshade.auenkr.com/catalog/reaper)
+- [Spartan helmet](https://castshade.auenkr.com/catalog/spartan)
+- [Phoenix](https://castshade.auenkr.com/catalog/phoenix)
+- [Kraken](https://castshade.auenkr.com/catalog/kraken)
+- [Viking ship](https://castshade.auenkr.com/catalog/viking-ship)
+- [Mermaid](https://castshade.auenkr.com/catalog/mermaid)
+- [Tree of life](https://castshade.auenkr.com/catalog/tree-of-life)
+- [Stag](https://castshade.auenkr.com/catalog/stag)
+- [T. rex skeleton](https://castshade.auenkr.com/catalog/t-rex)
+- [Statue of Liberty](https://castshade.auenkr.com/catalog/liberty)
+- [Taj Mahal](https://castshade.auenkr.com/catalog/taj-mahal)
+- [Torii gate](https://castshade.auenkr.com/catalog/torii)
+- [Nativity](https://castshade.auenkr.com/catalog/nativity)
+- [Footballer](https://castshade.auenkr.com/catalog/footballer)
+- [Motorcycle](https://castshade.auenkr.com/catalog/motorcycle)

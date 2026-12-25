@@ -154,6 +154,8 @@ export function CropDialog({
           });
           if (live) {
             setArt(result);
+            if (!current)
+              set((c) => (c === initial ? { ...c, size: result.scale } : c));
             adjust(current ?? result.suggested);
           }
         } catch {
@@ -436,7 +438,7 @@ export function CropDialog({
           <button
             className="flex items-center gap-1"
             onClick={() => {
-              set(initialCrop);
+              set({ ...initialCrop, size: art?.scale ?? initialCrop.size });
               if (art) adjust(removed ? cutoutSettings : art.suggested);
             }}
           >

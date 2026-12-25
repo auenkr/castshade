@@ -65,7 +65,7 @@ test("cuts stay printable on the fine grid", () => {
   makePrintable(cells);
   const row = (x: number, w: number) =>
     Array.from(cells.subarray(30 * cols + x, 30 * cols + x + w)).join("");
-  assert.equal(row(47, 7), "0011100");
+  assert.equal(row(47, 7), "0001100");
   assert.equal(row(118, 5), "11111");
   assert.equal(row(128, 6), "110011");
   assert.equal(row(198, 5), "00000");
@@ -110,9 +110,9 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
   const files = unzipSync(archive(items, ""));
   assert.equal(Object.keys(files).length, 8);
   const template = new TextDecoder().decode(files["Wall template.svg"]);
-  assert.match(template, /width="90mm" height="100mm"/);
-  assert.match(template, /translate\(-16 0\)/);
-  assert.match(template, /translate\(16 0\)/);
+  assert.match(template, /width="140mm" height="160mm"/);
+  assert.match(template, /translate\(-32 0\)/);
+  assert.match(template, /translate\(32 0\)/);
   for (const obj of items)
     obj.geometry = new STLLoader().parse(
       new Uint8Array(files[obj.name + ".stl"]).buffer,
@@ -140,7 +140,7 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
       );
       count++;
     }
-  assert.equal(count, 616);
+  assert.equal(count, 576);
 });
 
 import { simulate, compare } from "../src/editor/simulator.ts";
@@ -231,18 +231,18 @@ import { projectionLimits } from "../src/editor/geometry.ts";
 import { projectionIssue } from "../src/editor/validation.ts";
 test("physical limits tighten only when the box can obscure the whole silhouette", () => {
   const small = white.slice();
-  for (let y = 370; y < 430; y++)
-    for (let x = 340; x < 460; x++) {
+  for (let y = 340; y < 460; y++)
+    for (let x = 280; x < 520; x++) {
       const i = (y * N + x) * 4;
       small.fill(0, i, i + 3);
     }
   assert.deepEqual(projectionLimits(small, 128, false, 72, 480), {
-    minDiameter: 46,
-    minHeight: 61,
+    minDiameter: 48,
+    minHeight: 70,
   });
   assert.deepEqual(projectionLimits(small, 128, false, 72, 430), {
-    minDiameter: 46,
-    minHeight: 103,
+    minDiameter: 48,
+    minHeight: 134,
   });
   assert.throws(() => design(small, 128, false, 72, 410), /No contrast/);
   assert.throws(() => design(small, 128, false, 68, 430), /No contrast/);
@@ -265,10 +265,10 @@ test("compact box fits the projected circle and keeps the post out of the apertu
   const bounds = new T.Box3();
   components.forEach((o) => bounds.expandByObject(o));
   const size = bounds.getSize(new T.Vector3());
-  assert.ok(Math.abs(size.x - 60) < 1e-4);
-  assert.ok(Math.abs(size.y - 60) < 1e-4);
+  assert.ok(Math.abs(size.x - 120) < 1e-4);
+  assert.ok(Math.abs(size.y - 120) < 1e-4);
   assert.ok(Math.abs(size.z - 83.4) < 1e-4);
-  assert.ok(Math.abs(size.x / d.diameter - 0.08) < 1e-6);
+  assert.ok(Math.abs(size.x / d.diameter - 0.16) < 1e-6);
   const electronics = ledAssembly(d.height, "#fff", "left");
   const lens = new T.Box3().setFromObject(
     electronics.getObjectByName(ledSpec.part)!,

@@ -1,4 +1,5 @@
 import { borderMask } from "./background";
+import { isDark } from "./geometry";
 import SubjectWorker from "./subject.worker?worker&inline";
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 
@@ -17,6 +18,7 @@ export type Prepared = {
   suggested: Settings;
   tones: Settings;
   transparent: boolean;
+  scale: number; // image scale to start with, in percent
 };
 const size = 320;
 let detector: Worker | undefined;
@@ -44,7 +46,7 @@ export function warmup() {
     };
     detector.onerror = disable;
     detector.postMessage({
-      model: new URL("./models/u2netp.onnx", document.baseURI).href,
+      model: new URL("/models/u2netp.onnx", document.baseURI).href,
       wasm: new URL(wasmUrl, document.baseURI).href,
     });
   } catch {
@@ -124,6 +126,19 @@ export function suggest(pixels: Uint8ClampedArray) {
   const photo = hist.filter((n) => n > 8).length > 45;
   return { transparent, tones, photo };
 }
+// A square silhouette that runs off its own edge should also run off the light.
+// Any margin would end it in a straight line.
+function startScale(
+  pixels: Uint8ClampedArray,
+  { threshold, inverse }: Settings,
+) {
+  let dark = 0;
+  for (let i = 0; i < size; i++)
+    for (const p of [i, size * (size - 1) + i, size * i, size * i + size - 1])
+      dark += +isDark(pixels, 4 * p, threshold * 2.55, inverse);
+  const share = dark / (4 * size);
+  return share > 0.02 && share < 0.5 ? 100 : 80;
+}
 function silhouette(image: HTMLCanvasElement) {
   const canvas = surface(image.width, image.height);
   const ctx = canvas.getContext("2d")!;
@@ -151,10 +166,13 @@ export async function prepare(
   im: HTMLImageElement,
   onEstimate: (image: Artwork, settings: Settings) => void,
 ): Promise<Prepared> {
-  const scale = Math.min(1, 2048 / Math.max(im.naturalWidth, im.naturalHeight));
+  const shrink = Math.min(
+    1,
+    2048 / Math.max(im.naturalWidth, im.naturalHeight),
+  );
   const original = surface(
-    Math.max(1, Math.round(im.naturalWidth * scale)),
-    Math.max(1, Math.round(im.naturalHeight * scale)),
+    Math.max(1, Math.round(im.naturalWidth * shrink)),
+    Math.max(1, Math.round(im.naturalHeight * shrink)),
   );
   original
     .getContext("2d")!
@@ -199,7 +217,9 @@ export async function prepare(
   const suggested: Settings = subject
     ? { mode: "subject", threshold: 50, inverse: false }
     : tones;
-  return { original, subject, suggested, tones, transparent, cutout };
+  const drawing = !photo && original.width === original.height;
+  const scale = drawing ? startScale(pixels, tones) : 80;
+  return { original, subject, suggested, tones, transparent, cutout, scale };
 }
 export function sourceFor(p: Prepared, settings: Settings) {
   if (settings.removeBackground && p.cutout)

@@ -1,0 +1,351 @@
+/* Home and catalog pages. The page is the same dark wall that the shadow
+   pictures are drawn on, so the light has no visible frame. */
+.site {
+  --wall: #191719;
+  --paper: #f4f0ea;
+  --dim: #b9b3b0;
+  --line: #3a3639;
+  background: var(--wall);
+  color: var(--dim);
+  min-height: 100dvh;
+  font-size: 17px;
+  line-height: 1.6;
+  overflow-x: clip;
+}
+.site > * {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 56px);
+}
+.site > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 80px;
+}
+.site .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font:
+    700 22px "Bricolage Grotesque Variable",
+    sans-serif;
+  letter-spacing: -0.5px;
+  color: var(--paper);
+}
+.site nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+.site header nav {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.site nav a:not(.button) {
+  color: var(--paper);
+}
+.site a:focus-visible,
+.site button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.site nav a:not(.button):hover,
+.site .shadows a:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.site p a:not(.button) {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.site :is(h1, h2, dt) {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  color: var(--paper);
+  text-wrap: balance;
+}
+.site h1 {
+  font-size: clamp(42px, 6.2vw, 88px);
+  font-weight: 750;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+.site h2 {
+  font-size: clamp(26px, 2.6vw, 36px);
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.site p {
+  max-width: 62ch;
+}
+.site .button {
+  display: inline-block;
+  padding: 13px 24px;
+  border-radius: 8px;
+  background: var(--paper);
+  border: 1px solid var(--paper);
+  color: #191719;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.site .button:hover {
+  background: #fff;
+}
+.site .button.quiet {
+  background: none;
+  border-color: #6a6467;
+  color: var(--paper);
+}
+.site .button.quiet:hover {
+  border-color: var(--paper);
+}
+.site .button.small {
+  padding: 8px 16px;
+  font-size: 15px;
+}
+.site .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+.site .hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0 72px;
+}
+.site .hero h1 + p {
+  margin-top: 26px;
+  font-size: 19px;
+  max-width: 44ch;
+}
+.site .hero.design h1 {
+  font-size: clamp(36px, 4.4vw, 62px);
+  margin-top: 14px;
+}
+/* Fade out just past the light, so the picture has no visible corners. */
+.site :is(.wallLight, .shadows) img {
+  mask: radial-gradient(closest-side, #000 95%, transparent 99%);
+}
+/* The picture runs off the page a little, as light on a wall would. */
+.site .lamp {
+  margin-right: clamp(-90px, -5vw, 0px);
+}
+.site .wallLight {
+  display: block;
+  animation: switch-on 0.7s ease-out;
+}
+.site .wallLight img {
+  width: 100%;
+  height: auto;
+}
+@keyframes switch-on {
+  0% {
+    filter: brightness(0.35);
+  }
+  18% {
+    filter: brightness(0.9);
+  }
+  30% {
+    filter: brightness(0.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site .wallLight {
+    animation: none;
+  }
+}
+.site .switches {
+  display: flex;
+  justify-content: center;
+  gap: clamp(6px, 1.2vw, 16px);
+}
+.site .switches button {
+  width: 64px;
+  border-radius: 50%;
+  opacity: 0.65;
+}
+.site .switches button:is(:hover, [aria-pressed="true"]) {
+  opacity: 1;
+}
+.site .switches button[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.site .switches img {
+  border-radius: 50%;
+}
+.site section {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 20px 48px;
+  padding: 56px 0;
+  border-top: 1px solid var(--line);
+}
+.site section.wide {
+  display: block;
+}
+.site .lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 32px;
+}
+.site section p + p,
+.site figure + table,
+.site ol + p {
+  margin-top: 20px;
+}
+.site section :is(ol, ul:not(.shadows)) {
+  padding-left: 24px;
+  display: grid;
+  gap: 10px;
+  max-width: 62ch;
+}
+.site ol {
+  list-style: decimal;
+}
+.site ul:not(.shadows) {
+  list-style: disc;
+}
+.site li::marker {
+  color: var(--paper);
+}
+.site figure img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.site figcaption,
+.site .note {
+  font-size: 14px;
+  margin-top: 12px;
+}
+.site table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.site :is(th, td) {
+  padding: 12px 16px 12px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.site th {
+  width: 30%;
+  font-weight: 550;
+  color: var(--paper);
+}
+.site .design table {
+  margin-top: 32px;
+  font-size: 15px;
+}
+.site .dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.site dl {
+  display: grid;
+  gap: 26px;
+}
+.site dt {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.site dd {
+  max-width: 62ch;
+}
+.site .intro {
+  padding: 40px 0 36px;
+}
+.site .intro :is(h1, h2) + p {
+  margin-top: 20px;
+}
+.site .filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.site .filters button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  color: var(--paper);
+  font-size: 15px;
+}
+.site .filters button[aria-pressed="true"] {
+  background: var(--paper);
+  color: #191719;
+}
+.site .shadows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 46%), 1fr));
+  gap: 28px 12px;
+  margin-top: 28px;
+}
+.site .shadows a {
+  display: block;
+  color: var(--paper);
+  text-align: center;
+  font-weight: 550;
+  line-height: 1.35;
+}
+.site .shadows img {
+  width: 100%;
+  height: auto;
+  margin-bottom: 4px;
+}
+.site > footer {
+  border-top: 1px solid var(--line);
+  padding-top: 32px;
+  padding-bottom: 48px;
+  font-size: 15px;
+}
+.site > footer p {
+  margin-top: 16px;
+}
+@media (max-width: 860px) {
+  .site {
+    font-size: 16px;
+  }
+  .site > header {
+    height: 64px;
+    gap: 16px;
+  }
+  .site header nav {
+    gap: 16px;
+  }
+  .site .button.small {
+    padding: 9px 14px;
+  }
+  .site .hero,
+  .site section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .site .hero {
+    padding-bottom: 48px;
+  }
+  .site .lamp {
+    margin: 0 -14px;
+  }
+  .site .hero.design .lamp {
+    order: -1;
+  }
+  .site section {
+    padding: 40px 0;
+  }
+  .site .switches button {
+    width: 48px;
+  }
+}

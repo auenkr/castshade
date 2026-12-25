@@ -1,51 +1,71 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { lid, maxDiameterCM, outer, plate } from "../src/editor/geometry.ts";
+import { lid, maxDiameterCM, mountSpacing } from "../src/editor/geometry.ts";
+import { outer, plate } from "../src/editor/geometry.ts";
 import { maxLedHeight } from "../src/editor/autoHeight.ts";
 import { ledSpec } from "../src/editor/led.ts";
+import { excludedWidth } from "../src/editor/simulator.ts";
+import { designs, groups } from "../src/catalog.ts";
+import { facts } from "../src/facts.ts";
+import { missing, pageFor, pages, site } from "../src/seo.ts";
+import { results } from "../src/site/results.ts";
 
-const site = "https://castshade.auenkr.com/";
-const html = readFileSync("index.html", "utf8");
 const llms = readFileSync("public/llms.txt", "utf8");
 
-test("the page describes itself without JavaScript", () => {
-  const title = html.match(/<title>(.*)<\/title>/)![1];
-  const description = html.match(/name="description"\s+content="([^"]+)"/)![1];
-  assert.ok(title.length <= 60, `title has ${title.length} characters`);
-  assert.ok(description.length <= 160, `${description.length} characters`);
-  assert.equal(html.match(/<h1/g)!.length, 1);
-  assert.ok(html.includes(`rel="canonical" href="${site}"`));
-  const data = JSON.parse(
-    html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1],
-  );
-  assert.deepEqual(
-    data["@graph"].map((item: { "@type": string }) => item["@type"]),
-    ["WebSite", "WebApplication"],
-  );
-  // Every image and icon that the page names must exist.
-  const files = [
-    ...html.matchAll(
-      /"(?:\/|https:\/\/castshade\.auenkr\.com\/)([\w-]+\.(?:jpg|svg))"/g,
-    ),
-  ];
-  assert.ok(files.length >= 3);
-  for (const [, file] of files) assert.ok(existsSync("public/" + file), file);
+test("every page has its own title and description that fit in results", () => {
+  for (const { title, description, path } of pages) {
+    assert.ok(title.length <= 60, `${path}: title has ${title.length}`);
+    assert.ok(
+      description.length <= 160 && description.length > 60,
+      `${path}: description has ${description.length}`,
+    );
+    assert.equal(pageFor(path).title, title);
+    assert.equal(pageFor(path + "/").path, path);
+  }
+  for (const key of ["title", "description", "url"] as const)
+    assert.equal(new Set(pages.map((p) => p[key])).size, pages.length);
+  assert.equal(pageFor("/catalog/nothing"), missing);
+});
+test("catalog entries are complete and were checked in the editor", () => {
+  assert.equal(new Set(designs.map((d) => d.id)).size, designs.length);
+  for (const { id, art, group } of designs) {
+    assert.ok(groups.includes(group));
+    assert.match(id, /^[a-z-]+$/);
+    for (const file of [
+      art,
+      `/catalog/${id}.webp`,
+      `/catalog/${id}-small.webp`,
+    ])
+      assert.ok(existsSync("public" + file), file);
+    assert.ok(results[id]?.match >= 80, id);
+  }
 });
 test("published dimensions match the model", () => {
   const depth = (height: number) => (lid(height) + plate).toFixed(1);
-  for (const text of [html.replace(/\s+/g, " "), llms]) {
-    assert.ok(text.includes(`${2 * outer} × ${2 * outer} mm face`));
-    assert.ok(text.includes(`${depth(60)} to ${depth(maxLedHeight)} mm deep`));
-    assert.ok(text.includes(`32 to ${maxDiameterCM} cm`));
-    assert.ok(text.includes(ledSpec.part));
-  }
+  assert.equal(facts.face, 2 * outer);
+  assert.equal(facts.depth, `${depth(60)} to ${depth(maxLedHeight)}`);
+  assert.equal(facts.shadow, `32 to ${maxDiameterCM}`);
+  assert.equal(facts.hidden, Math.round(excludedWidth(maxLedHeight) / 10));
+  assert.equal(
+    facts.led,
+    "Kingbright " + ledSpec.part.replace("Kingbright ", ""),
+  );
+  for (const text of [
+    `${facts.face} × ${facts.face} mm face`,
+    `${facts.depth} mm deep`,
+    `${facts.shadow} cm`,
+    `about ${facts.hidden} cm`,
+    `${mountSpacing} mm apart`,
+    facts.led,
+  ])
+    assert.ok(llms.includes(text), text);
 });
-test("crawlers are allowed and pointed to the canonical page", () => {
+test("crawlers are allowed and pointed to the pages", () => {
   const robots = readFileSync("public/robots.txt", "utf8");
   assert.ok(!/Disallow: *\S/.test(robots));
-  assert.ok(robots.includes(`Sitemap: ${site}sitemap.xml`));
-  assert.ok(
-    readFileSync("public/sitemap.xml", "utf8").includes(`<loc>${site}</loc>`),
-  );
+  assert.ok(robots.includes(`Sitemap: ${site}/sitemap.xml`));
+  for (const path of ["/", "/editor", "/catalog"])
+    assert.ok(llms.includes(`(${site}${path})`));
+  for (const design of designs) assert.ok(llms.includes(design.name));
 });

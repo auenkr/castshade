@@ -6,12 +6,12 @@ export const mount = { entry: 9.6, slot: 4.6, travel: 10 } as const;
 export function mountingTemplate() {
   const centers = [-mountSpacing / 2, mountSpacing / 2];
   const groove = wire.radius * Math.SQRT1_2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="90mm" height="100mm" viewBox="0 0 90 100">
-  <rect width="90" height="100" fill="white"/>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="140mm" height="160mm" viewBox="0 0 140 160">
+  <rect width="140" height="160" fill="white"/>
   <g font-family="sans-serif" text-anchor="middle" fill="#252525">
-    <text x="45" y="7" font-size="4" font-weight="bold">Castshade · Wall template</text>
-    <text x="45" y="13" font-size="3">Print at 100% and check the scale before use</text>
-    <g transform="translate(45 49)">
+    <text x="70" y="7" font-size="4" font-weight="bold">Castshade · Wall template</text>
+    <text x="70" y="13" font-size="3">Print at 100% and check the scale before use</text>
+    <g transform="translate(70 79)">
       <rect x="${-outer}" y="${-outer}" width="${2 * outer}" height="${2 * outer}" fill="none" stroke="#777" stroke-width=".25" stroke-dasharray="2 1"/>
       <text y="-23" font-size="3">↑ TOP</text>
       <path d="M${centers[0]} -6v-5h${mountSpacing}v5" stroke="#777" stroke-width=".2" fill="none"/>
@@ -21,10 +21,10 @@ export function mountingTemplate() {
       <text y="19" font-size="2.8">Leave room above to lift off the box</text>
       <path d="M${-outer} ${(groove - wire.exit / 2).toFixed(2)}h${2 * outer}m0 ${wire.exit}h${-2 * outer}" fill="none" stroke="#777" stroke-width=".2"/>
       <text y="${(groove + 0.8).toFixed(2)}" font-size="2">wire groove</text>
-      <text y="34" font-size="2.8">To hide the wires, drill up to Ø6 on this groove</text>
+      <text y="${(groove - 4).toFixed(2)}" font-size="2.8">To hide the wires, drill up to Ø6 on this groove</text>
     </g>
-    <path d="M35 86v4m0 -2h20m0 -2v4" fill="none" stroke="#111" stroke-width=".3"/>
-    <text x="45" y="95" font-size="3">20 mm scale check</text>
+    <path d="M60 146v4m0 -2h20m0 -2v4" fill="none" stroke="#111" stroke-width=".3"/>
+    <text x="70" y="155" font-size="3">20 mm scale check</text>
   </g>
 </svg>`;
 }

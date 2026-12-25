@@ -44,8 +44,8 @@ test("both keyholes admit the head, slide up the shank and capture the head", ()
       ).intersectObject(part, false).length > 0
     );
   }
-  assert.equal(mountSpacing, 32);
-  for (const x of [-16, 16]) {
+  assert.equal(mountSpacing, 64);
+  for (const x of [-32, 32]) {
     for (let i = 0; i < 72; i++) {
       const a = (i * Math.PI) / 36;
       const check = (y: number, r: number) =>
@@ -92,7 +92,7 @@ test("example downloads contain the current wall plate", () => {
   const plate = readFileSync("example/Wall-plate.stl");
   assert.equal(plate.length, 84 + 50 * plate.readUInt32LE(80));
   assert.equal(plate.readUInt32LE(80), wallPlate.index.length / 3);
-  for (const name of ["Castshade", "Throne"]) {
+  for (const name of ["Castshade", "Loki"]) {
     const files = unzipSync(readFileSync(`example/${name}.zip`));
     assert.equal(
       Object.keys(files).filter((f) => f.endsWith(".stl")).length,

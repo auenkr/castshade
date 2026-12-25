@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import * as T from "three";
 import { ledSpec, wallLux } from "../src/editor/led.ts";
 import { lightLevel, penumbra, shade } from "../src/editor/lighting.ts";
-import { excludedWidth, simulate } from "../src/editor/simulator.ts";
+import { excludedWidth, HD, simulate } from "../src/editor/simulator.ts";
 import {
   bounced,
   direct,
@@ -19,7 +19,7 @@ import {
 const n = 96;
 for (const [name, least] of [
   ["Castshade", 0.97],
-  ["Throne", 0.95],
+  ["Loki", 0.95],
 ] as const)
   test(`${name}: light traced through the exported files matches the preview`, (t) => {
     const {
@@ -156,8 +156,10 @@ for (const [name, least] of [
     // Look closely at the corners, where the sides and rings meet.
     let bright = 0,
       worst = 0;
-    const inner = 30.2,
-      outer = excludedWidth(height) / 2 - 0.2;
+    const inner = 60.2,
+      // The picture's own edge is soft here: the lens is up to 1.1 mm wide and
+      // 0.5 mm deep, which blurs the edge by up to 0.35 mm on the wall.
+      outer = excludedWidth(height) / 2 - 0.4;
     for (let side = 0; side < 4; side++)
       for (let r = inner; r < outer; r += 0.05)
         for (let k = -40; k <= 40; k++) {
@@ -195,9 +197,15 @@ for (const [name, least] of [
     const beside = tracer(
       install(prints, height, { corner: side, beside: true }),
     );
+    // The line is too thin for the coarser copy used above.
+    const sharp = penumbra(
+      simulate([new T.Mesh(g)], height, diameter, HD),
+      height,
+      diameter,
+    );
     const line = [0, 0, 0];
     let points = 0;
-    for (let r = 60; r < 0.47 * diameter; r += 0.5) {
+    for (let r = 100; r < 0.47 * diameter; r += 0.5) {
       const x = (side === "left" ? -r : r) * Math.SQRT1_2,
         y = -r * Math.SQRT1_2;
       const share = (t: typeof trace) => {
@@ -213,10 +221,10 @@ for (const [name, least] of [
       };
       if (share(bare) < 1) continue;
       points++;
-      const col = Math.floor((x / diameter + 0.5) * size),
-        row = Math.floor((0.5 - y / diameter) * size);
+      const col = Math.floor((x / diameter + 0.5) * HD),
+        row = Math.floor((0.5 - y / diameter) * HD);
       line[0] += 1 - share(trace);
-      line[1] += soft[row * size + col] / 255;
+      line[1] += sharp[row * HD + col] / 255;
       line[2] += 1 - share(beside);
     }
     if (points < 20)
@@ -226,7 +234,9 @@ for (const [name, least] of [
       t.diagnostic(
         `the wires in the ${side} corner block ${(100 * traced).toFixed(0)}% of the light, ${(100 * shown).toFixed(0)}% in the preview, ${(100 * loose).toFixed(0)}% side by side`,
       );
-      assert.ok(traced < 0.35 && Math.abs(traced - shown) < 0.05);
+      // The preview also scatters light 0.65 mm in the wall surface, which the
+      // tracer leaves out. That spreads the same line wider and paler.
+      assert.ok(traced < 0.35 && Math.abs(traced - shown) < 0.12);
     }
 
     // The datasheet does not say where the light leaves the lens. This is the

@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { unzipSync } from "fflate";
 const dir = await mkdtemp(join(tmpdir(), "castshade-"));
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+const editor = server.resolvedUrls.local[0] + "editor";
 const b = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 try {
   const p = await b.newPage({
@@ -57,10 +58,10 @@ try {
         };
       } else send.apply(this, args);
     };
-    window.pauseGeneration = location.search.includes("throne");
+    window.pauseGeneration = location.search.includes("loki");
   });
   const draft = p.locator('.wall canvas[aria-label="Estimated shadow"]');
-  await p.goto(server.resolvedUrls.local[0] + "?example=throne");
+  await p.goto(editor + "?design=loki");
   await p.waitForFunction(() => !!window.resumeGeneration);
   assert.ok(await draft.isVisible());
   assert.ok(
@@ -77,17 +78,23 @@ try {
   await p.evaluate(() => window.resumeGeneration());
   await p.locator('.wall canvas[width="800"]').waitFor();
   await verified.waitFor();
-  assert.equal(await p.locator(".source b").innerText(), "Throne.svg");
-  await save("Throne");
-  await saveProjection("Throne");
-  await p.goto(server.resolvedUrls.local[0]);
+  assert.equal(
+    await p.locator(".source b").innerText(),
+    "Loki, god of mischief",
+  );
+  await save("Loki");
+  await saveProjection("Loki");
+  await p.goto(editor);
   await verified.waitFor();
-  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
+  assert.equal(
+    await p.locator(".source b").innerText(),
+    "Three-sword swordsman",
+  );
   assert.equal(await p.locator(".wall .cover img").count(), 0);
   assert.equal(await upload.count(), 1);
   const face = await p.locator(".cover").boundingBox();
   const disc = await p.locator(".light").boundingBox();
-  assert.ok(Math.abs(face.width / disc.width - 60 / 730) < 0.001);
+  assert.ok(Math.abs(face.width / disc.width - 120 / 730) < 0.001);
   const initial = await p.locator(".measure").textContent();
   console.log(initial);
   assert.match(initial, /73 cm/);
@@ -229,7 +236,10 @@ try {
     .filter({ hasText: "support bridge" })
     .waitFor();
   assert.ok(await generate.isEnabled());
-  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
+  assert.equal(
+    await p.locator(".source b").innerText(),
+    "Three-sword swordsman",
+  );
   const removeBackground = p.getByRole("switch", { name: "Remove background" });
   const sourceAlpha = () =>
     p.locator(".cropStage canvas").evaluate((c) => {
@@ -265,14 +275,17 @@ try {
     .filter({ hasText: "support bridge" })
     .waitFor();
   await p.getByRole("button", { name: "Cancel", exact: true }).click();
-  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
+  assert.equal(
+    await p.locator(".source b").innerText(),
+    "Three-sword swordsman",
+  );
   const dimensions = p.locator(".boxDimensions");
   assert.equal(await dimensions.count(), 0);
   await p.getByText("3D model").click();
   const checkDimensions = async () => {
     const size = new TextDecoder()
       .decode(original["Assembly.txt"])
-      .match(/60 × 60 × [\d.]+ mm/)[0];
+      .match(/120 × 120 × [\d.]+ mm/)[0];
     assert.ok((await dimensions.innerText()).includes(size));
     const button = await p.locator(".expand").boundingBox();
     const badge = await dimensions.boundingBox();
@@ -297,9 +310,15 @@ try {
   };
   await upload.setInputFiles(fixture);
   await generate.waitFor();
-  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
+  assert.equal(
+    await p.locator(".source b").innerText(),
+    "Three-sword swordsman",
+  );
   await p.getByRole("button", { name: "Cancel", exact: true }).click();
-  assert.equal(await p.locator(".source b").innerText(), "Zoro.svg");
+  assert.equal(
+    await p.locator(".source b").innerText(),
+    "Three-sword swordsman",
+  );
   assert.equal(
     await p.getByText("3D model").getAttribute("aria-pressed"),
     "true",
@@ -436,7 +455,7 @@ try {
   await scale.scrollIntoViewIfNeeded();
   const smallBar = await scale.boundingBox();
   await p.mouse.click(
-    smallBar.x + (smallBar.width * (29 - 20)) / 280,
+    smallBar.x + (smallBar.width * (49 - 20)) / 280,
     smallBar.y + smallBar.height / 2,
   );
   await verified.waitFor();
@@ -445,7 +464,7 @@ try {
   await p.getByText(/Kept the last valid design/).waitFor();
   assert.equal(
     await scale.locator("[role=slider]").getAttribute("aria-valuenow"),
-    "29",
+    "49",
   );
   await p.getByLabel("Dismiss message").click();
   const lastValid = await save("before-rejection");
@@ -467,6 +486,10 @@ try {
   );
   const after = await save("after-rejection");
   assert.deepEqual(after, lastValid);
+  // A square silhouette that runs off its edge fills the circle right away.
+  await upload.setInputFiles("public/art/loki.png");
+  await p.locator(".cropDialog output", { hasText: "100%" }).waitFor();
+  await p.getByRole("button", { name: "Cancel", exact: true }).click();
   await upload.setInputFiles({
     ...fixture,
     name: "blank.svg",

@@ -1,18 +1,18 @@
 import triangulate from "cdt2d";
 import { ShapeUtils, Vector2 } from "three";
 // Millimeters. The mounting wall is z=0. Side indices run clockwise from top.
-export const R = 28,
+export const R = 58,
   thickness = 2,
   outer = R + thickness,
   plate = 2.4,
   start = 13.5,
-  // Cuts follow a grid of about 0.16 x 0.14 mm cells. A cell at the outer edge
+  // Cuts follow a grid of about 0.24 x 0.21 mm cells. A cell at the outer edge
   // of the picture lands on the wall well inside the blur of the LED.
-  fine = 3, // cells per nozzle width, in both directions
-  cols = 120 * fine,
+  fine = 2, // cells per nozzle width, in both directions
+  cols = 240 * fine,
   defaultDiameterCM = 73,
   maxDiameterCM = 90,
-  mountSpacing = 32,
+  mountSpacing = 64,
   N = 800;
 // Push-fit joints shared by the sides, wall plate and front cover. Heights run
 // from the inside face of the plate or cover, depths from the inside face of a
@@ -28,7 +28,7 @@ export const joint = {
   dots: 7,
 } as const;
 // Two rigid keys per end carry every load in the plane of the side.
-export const key = { x: 19, width: 8, low: 5, high: 8, length: 3.2 } as const;
+export const key = { x: 42, width: 8, low: 5, high: 8, length: 3.2 } as const;
 // A strip between two slits flexes away from the plate or cover until its barb
 // drops behind a lip. It only has to stop the side from falling outward.
 export const latch = {
@@ -54,8 +54,8 @@ export const latch = {
 } as const;
 // A lip inside one end of every miter hides the straight gap to the next side.
 export const seal = {
-  from: 26.9,
-  to: 27.8,
+  from: 56.9,
+  to: 57.8,
   depth: 0.8,
   cells: 3 * fine,
 } as const;
@@ -103,7 +103,7 @@ function fillGaps(cells: Uint8Array) {
   return filled;
 }
 // The cells are finer than a nozzle can print. Fill gaps narrower than 2 cells
-// (0.3 mm) and widen dark lines to at least 3 cells (0.45 mm). Then drop loose
+// (0.5 mm) and widen dark lines to at least 2 cells (0.5 mm). Then drop loose
 // specks under 0.4 mm², which would cost more light as a bridge than they add.
 export function makePrintable(cells: Uint8Array) {
   const len = cells.length,
@@ -111,7 +111,8 @@ export function makePrintable(cells: Uint8Array) {
   fillGaps(cells);
   const thick = covered(cells, 1, fine);
   const thin = cells.map((v, i) => +(v && !thick[i]));
-  for (let i = cols; i < end; i++) if (thin[i]) paint(cells, i, 1, 1);
+  for (let i = cols; i < end; i++)
+    if (thin[i]) paint(cells, i, (fine - 1) >> 1, fine >> 1);
   fillGaps(cells);
   const seen = new Uint8Array(len);
   for (let i = 0; i < len; i++) {
@@ -424,7 +425,7 @@ function contours({ cells, stops }: Panel, height: number) {
     // Fair sampled outlines in the panel plane. Limit displacement to keep
     // single-line features and lock both mounting bands and all miter joints.
     let curve = raw;
-    for (let pass = 0; pass < (raw.length < 14 * fine ? 6 : 24); pass++) {
+    for (let pass = 0; pass < (raw.length < 14 * fine ? 4 : 16); pass++) {
       curve = curve.map((v, i) => {
         if (fixed(v)) return v;
         const before = curve[(i + curve.length - 1) % curve.length],
@@ -434,7 +435,7 @@ function contours({ cells, stops }: Panel, height: number) {
           .clone()
           .lerp(midpoint, 0.5)
           .sub(raw[i])
-          .clampLength(0, 0.11)
+          .clampLength(0, 0.16)
           .add(raw[i]);
       });
     }

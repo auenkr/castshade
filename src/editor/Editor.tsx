@@ -1,3 +1,6 @@
+import { Link } from "@tanstack/react-router";
+import { lights, type Design } from "../catalog";
+import { Logo } from "../site/Logo";
 import { AssemblyGuide } from "./AssemblyGuide";
 import { maxLedHeight } from "./autoHeight";
 import { SettingLabel, thresholdHelp, type Setting } from "./SettingLabel";
@@ -26,6 +29,7 @@ import {
   X,
   SlidersHorizontal,
   Layers,
+  LayoutGrid,
   Maximize,
   Minimize,
   Monitor,
@@ -105,29 +109,11 @@ function Range({
     </div>
   );
 }
-const samples = {
-  throne: { url: "./throne.svg", name: "Throne.svg" },
-  default: { url: "./zoro.svg", name: "Zoro.svg" },
-};
-const startColor = "#00ff1e";
-// Each sample opens with its own settings. Other images start from the general
-// ones, because a sample's threshold and crop suit only that picture.
-const starts = {
-  throne: {
-    threshold: 50,
-    crop: { x: -0.028, y: -0.021, size: 89 },
-    diameter: 75,
-  },
-  default: {
-    threshold: 75,
-    crop: { ...initialCrop, size: 79 },
-    diameter: defaultDiameterCM,
-  },
-  upload: {
-    threshold: 50,
-    crop: initialCrop,
-    diameter: defaultDiameterCM,
-  },
+// Settings for images that people add. Catalog designs bring their own.
+const uploadStart = {
+  threshold: 50,
+  crop: initialCrop,
+  diameter: defaultDiameterCM,
 };
 type Selection = {
   file: Source;
@@ -149,10 +135,15 @@ type Verified = {
   overlap: number;
   bridges: number;
 };
-export function Editor({ throne }: { throne: boolean }) {
-  const sample = throne ? samples.throne : samples.default;
-  const start = throne ? starts.throne : starts.default;
-  const [led, setLed] = useState(startColor);
+export function Editor({ design }: { design: Design }) {
+  const [sample] = useState<Source>({ url: design.art, name: design.name });
+  const start = {
+    threshold: design.threshold,
+    crop: design.crop,
+    diameter: design.diameter,
+  };
+  const startColor = lights[design.light][1];
+  const [led, setLed] = useState<string>(startColor);
   const [choice, choose] = useState<Selection>({
     file: sample,
     mode: "tones",
@@ -193,7 +184,7 @@ export function Editor({ throne }: { throne: boolean }) {
     input = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   function reset() {
-    propose({ inverse: false, ...(file === sample ? start : starts.upload) });
+    propose({ inverse: false, ...(file === sample ? start : uploadStart) });
     setLed(startColor);
     Z(100);
     P(false);
@@ -400,20 +391,15 @@ export function Editor({ throne }: { throne: boolean }) {
       }}
     >
       <header>
-        <div className="flex items-center gap-3">
-          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            {Array.from({ length: 12 }, (_, i) => (
-              <path
-                key={i}
-                d="M16 1L19 11L16 12Z"
-                fill="var(--color-primary)"
-                transform={`rotate(${i * 30} 16 16)`}
-              />
-            ))}
-          </svg>
+        <Link to="/" className="flex items-center gap-3" title="Home">
+          <Logo />
           <strong>Castshade</strong>
-        </div>
+        </Link>
         <div className="flex items-center gap-5">
+          <Link to="/catalog" className="help">
+            <LayoutGrid />
+            <span>Catalog</span>
+          </Link>
           <button
             className="help"
             onClick={() => dialog.current?.showModal()}
