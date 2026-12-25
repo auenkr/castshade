@@ -49,7 +49,7 @@ import { projectionIssue } from "./validation";
 import { HD, excludedWidth } from "./simulator";
 import { colors, gradient, exportPNG, tint } from "./projection";
 import { fronts } from "./fronts";
-import { readRelief } from "./relief";
+import { readCover, type Cover } from "./front";
 import {
   N,
   outer,
@@ -168,10 +168,10 @@ export function Editor({ design }: { design: Design }) {
   // The picture belongs to the catalog design, so an added image gets a plain
   // front.
   const [showFront, setShowFront] = useState(true);
-  const [relief, setRelief] = useState<Float32Array>();
+  const [cover, setCover] = useState<Cover>();
   const hasFront = !!design.front && file === sample;
   const picture =
-    showFront && verified?.selection.file === sample ? relief : undefined;
+    showFront && verified?.selection.file === sample ? cover : undefined;
   const result = useMemo(
     () =>
       verified && picture
@@ -181,10 +181,10 @@ export function Editor({ design }: { design: Design }) {
   );
   const glow = useMemo(
     () =>
-      hasFront && showFront && relief
-        ? tint(relief, led).toDataURL()
+      hasFront && showFront && cover
+        ? tint(led, cover.openings).toDataURL()
         : undefined,
-    [hasFront, showFront, relief, led],
+    [hasFront, showFront, cover, led],
   );
   const shownDiameter = verified?.selection.diameter ?? diameter;
   const shownHeight = verified?.height ?? maxLedHeight;
@@ -287,7 +287,7 @@ export function Editor({ design }: { design: Design }) {
     let active = true;
     fronts[design.front]()
       .then((source) => {
-        if (active) setRelief(readRelief(source.relief));
+        if (active) setCover(readCover(source.cover));
       })
       .catch(() => {
         if (active) E("Cannot load the front picture. Reload to try again.");
@@ -414,7 +414,7 @@ export function Editor({ design }: { design: Design }) {
         cutaway,
         led,
         corner,
-        picture,
+        !!picture,
       );
     } catch {
       G(true);
@@ -435,7 +435,7 @@ export function Editor({ design }: { design: Design }) {
     !!picture,
   );
   // Export must never leave out a front picture that is still loading.
-  const waiting = hasFront && showFront && !relief;
+  const waiting = hasFront && showFront && !cover;
   return (
     <div
       className="app"
@@ -465,7 +465,7 @@ export function Editor({ design }: { design: Design }) {
           </button>
           <Button
             disabled={!result || checking || waiting}
-            onClick={() => result && download(result, instructions)}
+            onClick={() => result && download(result, instructions, !!picture)}
             className="h-10 px-5 rounded-lg font-semibold"
           >
             <Download />
@@ -749,7 +749,7 @@ export function Editor({ design }: { design: Design }) {
                   shownDiameter * 10,
                   led,
                   shownHeight,
-                  picture,
+                  picture?.openings,
                 )
               }
             >

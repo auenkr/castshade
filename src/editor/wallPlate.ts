@@ -1,4 +1,4 @@
-import { mountSpacing, outer } from "./geometry.ts";
+import { front, mountSpacing, outer } from "./geometry.ts";
 import { wire } from "./led.ts";
 
 export const mount = { entry: 9.6, slot: 4.6, travel: 10 } as const;
@@ -25,6 +25,34 @@ export function mountingTemplate() {
     </g>
     <path d="M60 146v4m0 -2h20m0 -2v4" fill="none" stroke="#111" stroke-width=".3"/>
     <text x="70" y="155" font-size="3">20 mm scale check</text>
+  </g>
+</svg>`;
+}
+
+// The two sheets behind a front picture, on one A4 page.
+export function paperTemplate() {
+  const { card, sheet } = front;
+  const c = card.half,
+    k = c - card.corner,
+    s = sheet.half;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297">
+  <rect width="210" height="297" fill="white"/>
+  <g font-family="sans-serif" text-anchor="middle" fill="#252525">
+    <text x="105" y="12" font-size="4" font-weight="bold">Castshade · Paper template</text>
+    <text x="105" y="18" font-size="3">Print at 100% and check the scale before use</text>
+    <g transform="translate(105 82)">
+      <path d="M${k} ${-c}L${c} ${-k}V${k}L${k} ${c}H${-k}L${-c} ${k}V${-k}L${-k} ${-c}Z" fill="none" stroke="#111" stroke-width=".25"/>
+      <text y="-1" font-size="3.5">White card</text>
+      <text y="5" font-size="3">${2 * c} × ${2 * c} mm, for the wall plate</text>
+    </g>
+    <g transform="translate(105 200)">
+      <rect x="${-s}" y="${-s}" width="${2 * s}" height="${2 * s}" fill="none" stroke="#111" stroke-width=".25"/>
+      <circle r="${sheet.hole}" fill="none" stroke="#111" stroke-width=".25"/>
+      <text y="14" font-size="3.5">Tracing paper</text>
+      <text y="20" font-size="3">${2 * s} × ${2 * s} mm with a Ø${2 * sheet.hole} mm hole, for the front cover</text>
+    </g>
+    <path d="M95 268v4m0 -2h20m0 -2v4" fill="none" stroke="#111" stroke-width=".3"/>
+    <text x="105" y="277" font-size="3">20 mm scale check</text>
   </g>
 </svg>`;
 }

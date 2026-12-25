@@ -1,7 +1,7 @@
-// Builds the parts that do not depend on the shadow: the wall plate, the plain
-// front cover, and the cover and LED post that go with a front picture.
+// Builds the parts that do not depend on the shadow: the wall plate and the
+// front cover. scripts/front.mjs cuts a picture into the open cover.
 // Run `pnpm frame` after changing a joint dimension.
-import Module from "manifold-3d";
+import Module, { type Manifold } from "manifold-3d";
 import { writeFile } from "node:fs/promises";
 import {
   R,
@@ -17,7 +17,7 @@ import {
 import { ledSpec, stackDepth, wire } from "../src/editor/led.ts";
 import { mount } from "../src/editor/wallPlate.ts";
 
-export async function buildFrame() {
+export async function frameSolids() {
   const wasm = await Module();
   wasm.setup();
   const { cube, cylinder, extrude, union } = wasm.Manifold;
@@ -134,75 +134,43 @@ export async function buildFrame() {
         [-w, plate],
       ]),
     );
-  // The picture panel drops in from behind onto a lip and clicks under ridges.
-  const { ridge, pin, wires } = front;
+  // Behind a picture the face is thinner. The wires run freely from the post to
+  // the opening in the ring, so they do not cover the picture.
+  const { face, wires } = front;
   const inner = R - joint.clearance - joint.rimWidth;
-  const low = front.back + ridge.gap;
-  const ridges = [0, 180].flatMap((turn) =>
-    [-ridge.x, ridge.x].map((x) =>
-      extrude(
-        [
-          [
-            [-0.5, low],
-            [ridge.depth, low],
-            [ridge.depth, low + 0.3],
-            [0, low + 0.3 + ridge.depth],
-            [-0.5, low + 0.3 + ridge.depth],
-          ],
-        ],
-        ridge.width,
-      )
-        .rotate([90, 0, -90])
-        .translate([x + ridge.width / 2, inner, 0])
-        .rotate([0, 0, turn]),
-    ),
-  );
-  const pictureCover = solidFace
-    .subtract(block(front.opening, plate + 2, -1))
-    .subtract(block(inner, plate, front.lip))
-    .add(union(ridges))
+  const openCover = solidFace
+    .subtract(block(inner, plate, face))
+    .add(rod(4, plate + post - face + 0.5, 0, 0, face - 0.5))
+    .subtract(rod(2.5, plate + post, 0, 0, wires[0]))
     .subtract(
       corners([
-        [inner * Math.SQRT2 - 2, front.back + wires[0]],
-        [near, front.back + wires[0]],
-        [far, front.back + wires[0] + groove],
+        [0, wires[0]],
+        [near, wires[0]],
+        [far, wires[0] + groove],
         [far, top],
         [near, top],
-        [near, front.back + wires[1]],
-        [inner * Math.SQRT2 - 2, front.back + wires[1]],
+        [near, wires[1]],
+        [0, wires[1]],
       ]),
     );
-  // It prints with the seat of the LED board down. Slots on all four diagonals
-  // let the pin go in any way round.
-  const length = plate + post - front.back;
-  const slot = wires[1] - wires[0];
-  const postPart = rod(4, length, 0, 0, 0)
-    .add(block(pin.half, pin.length + 1, length - 1))
-    .subtract(rod(2.5, length - wires[0] + 1, 0, 0, -1))
-    .subtract(
-      union(
-        [45, 135].map((turn) =>
-          box(12, w, slot, [-6, -w / 2, length - wires[1]]).rotate([
-            0,
-            0,
-            turn,
-          ]),
-        ),
-      ),
-    );
-  return [wall, cover, pictureCover, postPart].map((solid) => {
-    if (solid.status() !== "NoError" || solid.genus() < 0)
-      throw Error("Invalid frame part");
-    const mesh = solid.getMesh();
-    return {
-      position: Array.from(mesh.vertProperties, (v) => +v.toFixed(4) || 0),
-      index: Array.from(mesh.triVerts),
-    };
-  });
+  return { wasm, wall, cover, openCover };
+}
+export function readMesh(solid: Manifold) {
+  if (solid.status() !== "NoError" || solid.genus() < 0)
+    throw Error("Invalid frame part");
+  const mesh = solid.getMesh();
+  return {
+    position: Array.from(mesh.vertProperties, (v) => +v.toFixed(4) || 0),
+    index: Array.from(mesh.triVerts),
+  };
+}
+export async function buildFrame() {
+  const { wall, cover } = await frameSolids();
+  return [wall, cover].map(readMesh);
 }
 
 if (import.meta.main) {
-  const names = ["wallPlate", "frontCover", "pictureCover", "ledPost"];
+  const names = ["wallPlate", "frontCover"];
   const parts = await buildFrame();
   await writeFile(
     new URL("../src/editor/frame.ts", import.meta.url),

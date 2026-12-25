@@ -1,6 +1,6 @@
-import { frontCover, ledPost, pictureCover, wallPlate } from "./frame.ts";
-import { panelSolid } from "./relief.ts";
-import { mount, mountingTemplate } from "./wallPlate.ts";
+import { frontCover, wallPlate } from "./frame.ts";
+import type { Cover } from "./front.ts";
+import { mount, mountingTemplate, paperTemplate } from "./wallPlate.ts";
 import { tint } from "./projection.ts";
 import { ledSpec, stackDepth, wire, type Corner } from "./led.ts";
 import * as T from "three";
@@ -77,42 +77,34 @@ export function parts(d: Design) {
       const { points, faces } = panelMesh(p, d.height);
       return { position: points, index: faces };
     }),
-  ].map(({ position, index }, i) => {
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
-    g.setIndex(index);
-    validateMesh(g);
-    return makeMesh(g, i);
-  });
+  ].map((part, i) => solid(part, i));
 }
-// A front picture swaps the plain cover for an open one and adds a panel and a
-// post. They sit behind the LED, so the shadow does not change.
-export const pictureNames = ["Front picture", "LED post"];
-export function withPicture(
-  items: ReturnType<typeof parts>,
-  relief: Float32Array,
+function solid(
+  { position, index }: { position: number[]; index: number[] },
+  i: number,
 ) {
-  const [cover, picture, post] = [
-    pictureCover,
-    panelSolid(relief),
-    ledPost,
-  ].map(({ position, index }, i) => {
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
-    g.setIndex(index);
-    return makeMesh(g, i ? i + 5 : 1);
-  });
-  return [items[0], cover, ...items.slice(2), picture, post];
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  g.setIndex(index);
+  validateMesh(g);
+  return makeMesh(g, i);
+}
+// A front picture only swaps the cover. Its openings sit behind the LED, so the
+// shadow does not change.
+export function withPicture(items: ReturnType<typeof parts>, cover: Cover) {
+  const face = solid(cover, 1);
+  face.material.color.set(0x39373a); // as dark as it prints, so the glow shows
+  return [items[0], face, ...items.slice(2)];
 }
 function makeMesh(g: T.BufferGeometry, i: number) {
   const obj = new T.Mesh(
     g,
     new T.MeshStandardMaterial({
-      color: [0x757980, 0xddd9d1][i] ?? (i === 6 ? 0xffffff : 0xb2b4b8),
+      color: [0x757980, 0xddd9d1][i] ?? 0xb2b4b8,
       flatShading: true,
     }),
   );
-  obj.name = [...partNames, ...pictureNames][i];
+  obj.name = partNames[i];
   return obj;
 }
 export type PackedMesh = {
@@ -151,9 +143,9 @@ export function guide(
 
 ## What you need
 
-- ${picture ? "Eight printed parts (wall plate, front cover, front picture, LED post and four sides)" : "Six printed parts (wall plate, front cover and four sides)"}.
+- Six printed parts (wall plate, front cover and four sides).
 - 3D printer, 0.4 mm nozzle and matte black filament. Lighter colors let stray light into the shadow. PETG flexes better than PLA for the latches.
-${only("- A little white filament of the same material, for the front picture and the inside of the wall plate.\n")}- One ${ledSpec.part} white LED.
+${only(`- White card, about 0.3 mm thick (200–300 g/m²), at least ${2 * front.card.half} mm square.\n- Tracing paper, at least ${2 * front.sheet.half} mm square.\n`)}- One ${ledSpec.part} white LED.
 - Separate Ø10 × 1 mm round PCB. Use the manufacturer’s footprint (two 0.8 × 0.8 mm pads with a 0.85 mm gap). Rear contacts inside the Ø5 mm bore.
 - Two enamelled copper wires, each 0.2 mm thick (SWG 36 or AWG 32).
 - External regulated 20 mA constant-current LED driver rated for the LED’s forward drop (3.3 V typical, 4 V maximum at 20 mA).
@@ -165,17 +157,17 @@ ${only("- A little white filament of the same material, for the front picture an
 
 The wall plate ${picture ? "fits" : "and front cover fit"} every design. Sides fit only designs with the same ${height} mm LED distance.
 
-1. Load parts as supplied in mm, rims up and side pegs up.${only(" The front picture prints with its shapes up, and the LED post with its square pin up.")}
+1. Load parts as supplied in mm, rims up and side pegs up.${only(" The front cover prints with its picture face down.")}
 2. Set variable line width, 0.08 mm layers and solid fill.
 3. Check thin features and sloped cuts in the slicer.
-${only("4. Print the front picture in white, and everything else in black.\n5. Set one filament change for the wall plate. It starts black and turns white at a height of 2 mm.\n")}4. Print the wall plate and one side.
+${only("4. Print everything in black. No other filament is needed.\n")}4. Print the wall plate and one side.
 5. Clear any stringing from the two slits at each end of the side.
 6. Remove sagging strands from the socket roofs in the wall plate. Each side’s four rectangular keys bear the load against these roofs, setting the LED distance.
 7. Press one end straight into the wall plate until it clicks. Each end has a springy latch.
 8. Release it again with a thin flat screwdriver in the narrow gap at the very edge of the side, beside the wall plate. Take a side off, at the end of this guide, explains the twist.
-9. Print the ${picture ? "remaining parts" : "front cover and remaining three sides"}.
+9. Print the front cover and remaining three sides.
 10. Clear the side slits and front cover socket roofs as before.
-${only("\nNote: The white inside of the wall plate sends light back through the front picture. Its thin spots look bright and its thick spots dark. Filaments differ, so hold the finished panel against a lamp before you go on. If it looks too dark, try another white filament.\n")}
+${only("11. Clear any stringing from the openings of the picture.\n")}
 ## Put up the wall screws
 
 1. Print Wall template.svg at 100%.
@@ -197,13 +189,16 @@ Warning: Never connect the LED directly to 5 V or mains. Observe polarity at the
 4. Tin the bare ends.
 5. Solder the wires to the rear contacts.
 
-${only(`## Fit the front picture
+${only(`## Fit the paper behind the picture
 
-1. Glue the square pin of the LED post into the square hole in the back of the front picture.
-2. Turn the cover’s inside toward you with both corner openings in the ring pointing down.
-3. Hold the panel with its flat back toward you and the top of the picture up.
-4. Slide its top edge under the two ridges at the top of the ring.
-5. Press the bottom edge down until it clicks under the other two ridges. If it is loose, add a drop of glue at the edge.
+Black plastic blocks the light, and the openings let it out. The card sends the LED’s light back to the front, and the tracing paper spreads it evenly.
+
+1. Print Paper template.svg at 100% and check its scale.
+2. Cut the card and the tracing paper along the outlines.
+3. Slide the hole of the tracing paper over the LED post and lay the sheet flat on the inside of the cover.
+4. Fix its edges with a few small dabs of glue. Keep glue off the openings.
+5. Lay the card on the ring of the wall plate, white side up. Leave the holes in its corners free.
+6. Glue it to the ring at a few points.
 
 `)}## Fit the LED
 
@@ -213,8 +208,8 @@ Facing the wall, use the bottom ${corner} corner for the wires. The picture is d
 2. Feed both wires through the ${picture ? "" : `${(lid(height) - height - stackDepth).toFixed(2)} mm `}post.
 ${
   picture
-    ? `3. Lead them out of the slot in the post that faces the bottom corner on your ${hand}, and straight across to the opening in the ring there. The ramp turns them up through the corner hole.
-4. Pull them straight, so they stay clear of the picture, and secure them in the opening with a drop of glue. A wire that lies on the picture shows as a line.`
+    ? `3. Lead them out of the slot in the post on your ${hand}, and straight across to the opening in the ring there. The ramp turns them up through the corner hole.
+4. Pull them straight, so they stay clear of the paper, and secure them in the opening with a drop of glue. A wire that lies on the paper shows as a line.`
     : `3. Press them into the groove on your ${hand} and under the rim. The ramp turns them up through the corner hole.
 4. Secure the wires in the groove with a drop of glue.`
 }
@@ -278,10 +273,15 @@ The box snaps together without screws or glue.
 7. Repeat at the wall plate. The other sides stay in place.
 `);
 }
-export function archive(items: ReturnType<typeof parts>, instructions: string) {
+export function archive(
+  items: ReturnType<typeof parts>,
+  instructions: string,
+  picture = false,
+) {
   const files: Record<string, Uint8Array> = {
     "Assembly.txt": strToU8(instructions),
     "Wall template.svg": strToU8(mountingTemplate()),
+    ...(picture && { "Paper template.svg": strToU8(paperTemplate()) }),
   };
   for (const item of items) {
     const data = new STLExporter().parse(item, { binary: true });
@@ -292,10 +292,11 @@ export function archive(items: ReturnType<typeof parts>, instructions: string) {
 export function download(
   items: ReturnType<typeof parts>,
   instructions: string,
+  picture: boolean,
 ) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(
-    new Blob([new Uint8Array(archive(items, instructions))], {
+    new Blob([new Uint8Array(archive(items, instructions, picture))], {
       type: "application/zip",
     }),
   );
@@ -318,12 +319,7 @@ export function assembly(
       obj.position.z = lid(height) + plate + gap;
       obj.position.x = split ? 165 : 0;
     }
-    if (i >= 6) {
-      // The panel goes in from behind, and the post plugs into its back.
-      const back = lid(height) + plate - front.back;
-      obj.position.x = split ? 165 : 0;
-      obj.position.z = i === 6 ? back - gap / 2 : height + stackDepth - gap;
-    } else if (i >= 2) {
+    if (i >= 2) {
       const [nx, ny] = axes[i - 2];
       obj.setRotationFromMatrix(
         new T.Matrix4().makeBasis(
@@ -346,7 +342,7 @@ export function wires(height: number, corner: Corner, picture = false) {
   const side = corner === "left" ? -1 : 1;
   const material = new T.MeshStandardMaterial({ color: 0x9a5a34 });
   const run = picture
-      ? lid(height) + plate - front.back - (front.wires[0] + front.wires[1]) / 2
+      ? lid(height) + plate - (front.wires[0] + front.wires[1]) / 2
       : lid(height) + 0.15,
     back = ledSpec.channelDepth / 2;
   return [-1, 1].flatMap((sign) => {
@@ -380,6 +376,71 @@ export function wires(height: number, corner: Corner, picture = false) {
       return obj;
     });
   });
+}
+
+// The two sheets of paper that go with a front picture. The tracing paper shows
+// the light that reaches it.
+function papers(height: number, split: boolean, led: string) {
+  const { card, sheet, face } = front;
+  const c = card.half,
+    k = c - card.corner,
+    s = sheet.half;
+  const white = new T.Shape(
+    [
+      [k, -c],
+      [c, -k],
+      [c, k],
+      [k, c],
+      [-k, c],
+      [-c, k],
+      [-c, -k],
+      [-k, -c],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+  );
+  const thin = new T.Shape(
+    [
+      [-s, -s],
+      [s, -s],
+      [s, s],
+      [-s, s],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+  );
+  thin.holes.push(new T.Path().absarc(0, 0, sheet.hole, 0, 2 * Math.PI, true));
+  const base = new T.Mesh(
+    new T.ExtrudeGeometry(white, {
+      depth: card.thickness,
+      bevelEnabled: false,
+    }),
+    new T.MeshStandardMaterial({ color: 0xffffff }),
+  );
+  base.position.z = plate + joint.rimHeight + (split ? 14 : 0);
+  // Taken apart, no lamp shines on the paper.
+  const glow = split ? undefined : new T.CanvasTexture(tint(led));
+  const shape = new T.ShapeGeometry(thin, 48);
+  if (glow) {
+    glow.colorSpace = T.SRGBColorSpace;
+    const { position, uv } = shape.attributes;
+    for (let i = 0; i < position.count; i++)
+      uv.setXY(
+        i,
+        position.getX(i) / (2 * front.half) + 0.5,
+        position.getY(i) / (2 * front.half) + 0.5,
+      );
+  }
+  const back = new T.Mesh(
+    shape,
+    glow
+      ? new T.MeshBasicMaterial({ map: glow, side: T.DoubleSide })
+      : new T.MeshBasicMaterial({ color: 0xd9d8d2, side: T.DoubleSide }),
+  );
+  back.position.set(
+    split ? 165 : 0,
+    0,
+    lid(height) + plate - face - 0.05 + (split ? 8 : 0),
+  );
+  base.name = "White card";
+  back.name = "Tracing paper";
+  return { meshes: [base, back], glow };
 }
 
 // Purchased components are for inspection only. Keep them out of the STL.
@@ -451,7 +512,7 @@ export function render(
   cutaway: boolean,
   ledColor: string,
   corner: Corner,
-  relief?: Float32Array,
+  picture = false,
 ) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   el.append(r.domElement);
@@ -477,29 +538,10 @@ export function render(
   scene.add(light, new T.HemisphereLight(0xffffff, 0x807870, 1.65));
   const built = assembly(items, height, split);
   scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 3));
-  // Taken apart, the panel has no lamp behind it and shows its white shapes.
-  const glowing =
-    relief && !split ? new T.CanvasTexture(tint(relief, ledColor)) : undefined;
-  if (glowing) {
-    // The picture glows, so the lights of the scene only hint at its shapes.
-    glowing.colorSpace = T.SRGBColorSpace;
-    glowing.anisotropy = r.capabilities.getMaxAnisotropy();
-    const { position } = built[6].geometry.attributes;
-    const uv = new Float32Array(2 * position.count);
-    for (let i = 0; i < position.count; i++) {
-      uv[2 * i] = position.getX(i) / (2 * front.half) + 0.5;
-      uv[2 * i + 1] = position.getY(i) / (2 * front.half) + 0.5;
-    }
-    built[6].geometry.setAttribute("uv", new T.BufferAttribute(uv, 2));
-    built[6].material = new T.MeshStandardMaterial({
-      color: 0x3c3c3c,
-      emissive: 0xffffff,
-      emissiveMap: glowing,
-      flatShading: true,
-    });
-  }
-  const electronics = ledAssembly(height, ledColor, corner, split, !!relief);
-  electronics.position.set(split ? 165 : 0, 0, split ? (relief ? -22 : 22) : 0);
+  const paper = picture ? papers(height, split, ledColor) : undefined;
+  if (paper) scene.add(...paper.meshes);
+  const electronics = ledAssembly(height, ledColor, corner, split, picture);
+  electronics.position.set(split ? 165 : 0, 0, split ? 22 : 0);
   scene.add(electronics);
   const glow = new T.SpotLight(ledColor, 4200, 0, Math.PI / 2, 0.6);
   glow.position.set(
@@ -525,12 +567,12 @@ export function render(
   return () => {
     observer.disconnect();
     controls.dispose();
-    for (const obj of electronics.children)
+    for (const obj of [...electronics.children, ...(paper?.meshes ?? [])])
       if (obj instanceof T.Mesh) {
         obj.geometry.dispose();
         obj.material.dispose();
       }
-    glowing?.dispose();
+    paper?.glow?.dispose();
     r.dispose();
     r.domElement.remove();
   };

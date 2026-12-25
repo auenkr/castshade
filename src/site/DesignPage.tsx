@@ -47,9 +47,8 @@ export function DesignPage({ design }: { design: Design }) {
                 <tr>
                   <th scope="row">Front</th>
                   <td>
-                    A white panel with raised shapes. They turn into a picture
-                    when the LED shines through. You can switch it off in the
-                    editor.
+                    A picture cut into the black front. It glows when the LED is
+                    on. You can switch it off in the editor.
                   </td>
                 </tr>
               )}

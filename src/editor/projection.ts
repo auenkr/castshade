@@ -1,6 +1,5 @@
 import { front, outer } from "./geometry.ts";
 import { exposure, lightLevel, wallRGB } from "./lighting.ts";
-import { passes } from "./relief.ts";
 export const colors = [
   ["Warm white", "#ffcf8a"],
   ["White", "#fffaf4"],
@@ -38,33 +37,42 @@ export function gradient(led: string, height: number, diameter: number) {
     ")"
   );
 }
-// Light that reaches the back of the front picture, in lux, every 10 mm from the
-// middle. tests/frontLight.test.ts traces it through the exported parts. The
-// first value is for the rim of the post, which covers the inner 4 mm. The last
-// one lies past the corners and only continues the trend.
-export const frontLux = [3.3, 6.5, 6.2, 5.9, 5.5, 4.9, 4.3, 3.5, 2.7];
-// The lit picture in the color of the LED, at the exposure of the wall. The wall
-// is taken to reflect 80%.
-export function tint(relief: Float32Array, led: string) {
-  const side = front.cells + 1,
-    cell = (2 * front.half) / front.cells;
-  const c = document.createElement("canvas");
-  c.width = c.height = side;
+// Light that reaches the tracing paper behind the front picture, in lux, every
+// 10 mm from the middle. tests/frontLight.test.ts traces it through the exported
+// parts. The first value is for the hole around the post, which the cover
+// hides. The last one lies past the corners and only continues the trend.
+export const frontLux = [5.5, 8.7, 8.4, 8, 7.2, 6.4, 5.5, 4.5, 3.5];
+// Tracing paper is assumed to pass 60% of the light and the wall to reflect 80%.
+const paper = 0.6 / 0.8;
+// The evenly lit paper in the color of the LED, at the exposure of the wall. With
+// the outlines of the openings, only the light that leaves through them.
+export function tint(led: string, openings?: number[][][]) {
+  const c = document.createElement("canvas"),
+    size = (c.width = c.height = 1536),
+    mid = size / 2,
+    scale = mid / front.half; // pixels per mm
   const ctx = c.getContext("2d")!;
-  const image = ctx.createImageData(side, side);
-  const rgb = channels(led);
-  relief.forEach((thickness, i) => {
-    const x = (i % side) * cell - front.half,
-      y = Math.floor(i / side) * cell - front.half;
-    const at = Math.hypot(x, y) / 10,
-      k = Math.floor(at);
-    const lux = frontLux[k] + (at - k) * (frontLux[k + 1] - frontLux[k]);
-    // Light spreads sideways in the plastic, which softens the edge of the post.
-    const open = Math.min(1, Math.max(0, (10 * at - 3) / 2));
-    const level = exposure((passes(thickness) * lux * open) / 0.8);
-    image.data.set([...lit(rgb, level), 255], 4 * i);
-  });
-  ctx.putImageData(image, 0, 0);
+  const rgb = channels(led),
+    end = 10 * (frontLux.length - 1);
+  const lamp = ctx.createRadialGradient(mid, mid, 0, mid, mid, end * scale);
+  frontLux.forEach((lux, i) =>
+    lamp.addColorStop(
+      i / (frontLux.length - 1),
+      `rgb(${lit(rgb, exposure(lux * paper)).join(",")})`,
+    ),
+  );
+  ctx.fillStyle = lamp;
+  if (!openings) ctx.fillRect(0, 0, size, size);
+  else {
+    ctx.beginPath();
+    for (const loop of openings) {
+      loop.forEach(([x, y], i) =>
+        ctx[i ? "lineTo" : "moveTo"](mid + x * scale, mid - y * scale),
+      );
+      ctx.closePath();
+    }
+    ctx.fill("evenodd");
+  }
   return c;
 }
 export function exportPNG(
@@ -72,7 +80,7 @@ export function exportPNG(
   diameter: number,
   led: string,
   height: number,
-  relief?: Float32Array,
+  openings?: number[][][],
 ) {
   const c = document.createElement("canvas");
   const size = mask.width,
@@ -91,8 +99,8 @@ export function exportPNG(
   ctx.drawImage(mask, mid - r, mid - r, 2 * r, 2 * r);
   const w = (2 * r * outer) / diameter;
   const cover = ctx.createLinearGradient(mid - w, mid - w, mid + w, mid + w);
-  cover.addColorStop(0, relief ? "#312e31" : "#484343");
-  cover.addColorStop(1, relief ? "#262326" : "#302d30");
+  cover.addColorStop(0, openings ? "#312e31" : "#484343");
+  cover.addColorStop(1, openings ? "#262326" : "#302d30");
   ctx.fillStyle = cover;
   ctx.beginPath();
   ctx.roundRect(mid - w, mid - w, w * 2, w * 2, w * 0.06);
@@ -100,10 +108,10 @@ export function exportPNG(
   ctx.strokeStyle = "#ffffff22";
   ctx.lineWidth = size / 1000;
   ctx.stroke();
-  if (relief) {
+  if (openings) {
     const half = (w * front.half) / outer;
     ctx.drawImage(
-      tint(relief, led),
+      tint(led, openings),
       mid - half,
       mid - half,
       2 * half,

@@ -23,11 +23,12 @@ function move(t: Triangles, f: (x: number, y: number, z: number) => number[]) {
 }
 // Put the prints together as the assembly guide says, using rotations only.
 // `wires` adds the two 0.2 mm wires in that bottom corner: one behind the other,
-// or side by side as the worst case.
+// or side by side as the worst case. `paper` adds the sheets behind a picture.
 export function install(
   prints: Record<string, Triangles>,
   height: number,
   wires?: { corner: string; beside?: boolean },
+  paper = false,
 ) {
   const front = height + 9 + wallPlate;
   const placed = [
@@ -47,20 +48,39 @@ export function install(
       ]);
     }),
   ];
-  // The front picture is a plain sheet here. Its flat back is all the light sees.
-  if (prints["LED post"]) {
-    placed.push(
-      move(prints["LED post"], (x, y, z) => [x, y, height + 1.6 + z]),
-    );
-    const s = 53.25,
-      back = front - 3.2;
-    placed.push(
-      Float64Array.from(
-        [-s, -s, s, -s, s, s, -s, -s, s, s, -s, s].flatMap((v, i, all) =>
-          i % 2 ? [] : [v, all[i + 1], back],
-        ),
-      ),
-    );
+  if (paper) {
+    // The white card lies on the 10 mm ring of the wall plate.
+    const c = 56.5,
+      k = c - 7.5;
+    const corners = [
+      [k, -c],
+      [c, -k],
+      [c, k],
+      [k, c],
+      [-k, c],
+      [-c, k],
+      [-c, -k],
+      [-k, -c],
+    ];
+    const put = (...points: number[][]) =>
+      placed.push(Float64Array.from(points.flat()));
+    for (const z of [12.4, 12.7])
+      corners.forEach(([x, y], i) =>
+        put([0, 0, z], [x, y, z], [...corners[(i + 1) % 8], z]),
+      );
+    // The tracing paper lies on the 2 mm face, around the post.
+    const z = front - 2 - 0.05,
+      n = 64;
+    const at = (i: number, outside: boolean) => {
+      const x = Math.cos((2 * Math.PI * i) / n),
+        y = Math.sin((2 * Math.PI * i) / n);
+      const r = outside ? 53 / Math.max(Math.abs(x), Math.abs(y)) : 4.5;
+      return [r * x, r * y, z];
+    };
+    for (let i = 0; i < n; i++) {
+      put(at(i, false), at(i, true), at(i + 1, true));
+      put(at(i, false), at(i + 1, true), at(i + 1, false));
+    }
   }
   if (wires) {
     const h = Math.SQRT1_2,
@@ -98,13 +118,12 @@ export function readZip(bytes: Uint8Array) {
   const prints: Record<string, Triangles> = {};
   for (const name of ["Wall plate", "Front cover", ...sideNames])
     prints[name] = readStl(files[name + ".stl"]);
-  for (const name of ["Front picture", "LED post"])
-    if (files[name + ".stl"]) prints[name] = readStl(files[name + ".stl"]);
+  const paper = !!files["Paper template.svg"];
   const text = new TextDecoder().decode(files["Assembly.txt"]);
   const height = Number(text.match(/LED center (\d+) mm/)![1]);
   const diameter = 10 * Number(text.match(/diameter (\d+) cm/)![1]);
   const corner = text.match(/bottom (left|right) corner/)![1];
-  return { prints, height, diameter, corner };
+  return { prints, height, diameter, corner, paper };
 }
 
 // Halve long triangles so that their bounding boxes overlap less.

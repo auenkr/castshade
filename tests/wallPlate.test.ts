@@ -96,8 +96,10 @@ test("example downloads contain the current wall plate", () => {
     const files = unzipSync(readFileSync(`example/${name}.zip`));
     assert.equal(
       Object.keys(files).filter((f) => f.endsWith(".stl")).length,
-      name === "Castshade" ? 8 : 6, // with a front picture
+      6,
     );
+    // Only the design with a front picture needs paper.
+    assert.equal("Paper template.svg" in files, name === "Castshade");
     assert.ok(plate.equals(files["Wall plate.stl"]));
   }
 });

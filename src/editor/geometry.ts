@@ -59,27 +59,23 @@ export const seal = {
   depth: 0.8,
   cells: 3 * fine,
 } as const;
-// A front with a glowing picture has two more parts: a white panel whose
-// thickness forms the picture, and a post for the LED. Heights in the cover run
-// from its outside face.
+// A front with a glowing picture is one black print like the plain one. Its
+// face is thinner and has openings that form the picture. Tracing paper behind
+// them spreads the light that a white card on the wall plate sends back.
 export const front = {
   half: 51, // half the width of the picture
-  cells: 340, // 0.3 mm each, finer than a line from the nozzle
-  thin: 0.64, // the brightest spots
-  thick: 3, // the darkest spots
-  unit: 0.02, // of the stored thickness
-  edge: 2.4, // flat border around the picture
-  margin: 0.05, // step between the picture and its border
-  size: 53.25, // half the width of the panel
-  opening: 51.3,
-  lip: 0.8, // holds the border of the panel
-  back: 3.2, // inside face of the panel
-  // Ridges on two sides of the ring that the panel clicks behind.
-  ridge: { x: 26, width: 12, depth: 0.4, gap: 0.05 },
-  // The square pin of the post plugs into the back of the panel.
-  pin: { half: 2.5, length: 1.5, fit: 0.1, room: 0.1 },
-  // The wires leave the post this far behind the panel, so they do not show.
-  wires: [2, 4],
+  face: 2,
+  bar: 0.5, // thinnest solid line
+  gap: 0.5, // narrowest opening
+  bridge: 0.9, // holds the middle of an A or a D
+  hub: 5, // solid disc that carries the LED post
+  unit: 0.002, // of the stored coordinates
+  // The wires leave the post this far above the outside face, clear of the paper.
+  wires: [5.2, 7.2],
+  // The two sheets of paper, as half widths. The card rests on the ring of the
+  // wall plate, below the light, and leaves the wire holes in its corners free.
+  card: { half: 56.5, corner: 7.5, thickness: 0.3 },
+  sheet: { half: 53, hole: 4.5 },
 } as const;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [

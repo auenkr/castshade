@@ -68,7 +68,7 @@ export const designs: Design[] = [
     group: "Stories and film",
     light: "green",
     about:
-      "A swordsman kneels with a blade in each hand and a third in his teeth. This is the picture that Castshade opens with, and his wanted poster appears on the front of the box when the lamp is on.",
+      "A swordsman kneels with a blade in each hand and a third in his teeth. This is the picture that Castshade opens with, and his wanted poster glows on the front of the box when the lamp is on.",
     why: "Green light suits the anime look and stays bright on a dark wall.",
     art: "/zoro.svg",
     threshold: 75,

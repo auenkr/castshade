@@ -3,150 +3,148 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import Module from "manifold-3d";
 import * as T from "three";
-import { ledPost, pictureCover } from "../src/editor/frame.ts";
-import { relief as stored } from "../src/editor/fronts/wanted.ts";
-import { front, lid, plate } from "../src/editor/geometry.ts";
+import { unzipSync } from "fflate";
+import { readCover } from "../src/editor/front.ts";
+import { cover as stored } from "../src/editor/fronts/wanted.ts";
+import { front, joint, lid, plate } from "../src/editor/geometry.ts";
 import {
+  assembly,
   guide,
   partNames,
-  pictureNames,
-  validateMesh,
   wires,
   withPicture,
-  assembly,
 } from "../src/editor/model.ts";
 import { frontLux } from "../src/editor/projection.ts";
-import { panelSolid, readRelief } from "../src/editor/relief.ts";
+import { frameSolids } from "../scripts/frame.ts";
 import {
   direct,
   emit,
   install,
   random,
+  readStl,
   readZip,
   tracer,
 } from "./lightTrace.ts";
 
-const relief = readRelief(stored);
-const panel = panelSolid(relief);
+const cover = readCover(stored);
 const wasm = await Module();
 wasm.setup();
-function solid(part: { position: number[]; index: number[] }) {
-  const m = new wasm.Manifold(
-    new wasm.Mesh({
-      numProp: 3,
-      vertProperties: new Float32Array(part.position),
-      triVerts: new Uint32Array(part.index),
-    }),
-  );
-  assert.equal(m.status(), "NoError");
-  assert.equal(m.decompose().length, 1);
-  assert.ok(m.volume() > 0);
-  return m;
-}
-test("the panel is as thick as its picture asks for", () => {
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(panel.position, 3));
-  g.setIndex(panel.index);
-  validateMesh(g); // one closed solid
-  const mesh = new T.Mesh(g, new T.MeshBasicMaterial());
-  const side = front.cells + 1,
-    cell = (2 * front.half) / front.cells;
-  const ray = new T.Raycaster(),
-    rand = random(2);
-  for (let k = 0; k < 60; k++) {
-    // Columns run right and rows down, as seen from the room.
-    const i = 1 + Math.floor(rand() * (side - 2)),
-      j = 1 + Math.floor(rand() * (side - 2));
-    const x = i * cell - front.half,
-      y = front.half - j * cell;
-    ray.set(new T.Vector3(x + 1e-4, y + 2e-4, 50), new T.Vector3(0, 0, -1));
-    const top = 50 - ray.intersectObject(mesh)[0].distance;
-    assert.ok(Math.abs(top - relief[j * side + i]) < 0.02, `${x},${y}: ${top}`);
-  }
-  assert.ok(
-    relief.every((v) => v > front.thin - 0.01 && v < front.thick + 0.01),
-  );
-});
-test("the panel and post fit the cover, and the ridges hold the panel", () => {
-  const cover = solid(pictureCover);
-  // The cover's own coordinates run inward from its outside face.
-  const sheet = solid(panel).rotate([0, 180, 0]).translate([0, 0, front.back]);
-  const post = solid(ledPost)
-    .rotate([0, 180, 0])
-    .translate([0, 0, plate + 7.4]);
-  const shared = (a: typeof cover, b: typeof cover) => a.intersect(b).volume();
-  assert.ok(shared(sheet, cover) < 1e-3);
-  assert.ok(shared(post, cover) < 1e-3);
-  assert.ok(shared(post, sheet) < 1e-3);
-  for (const y of [-0.15, 0, 0.15]) {
-    const moved = (z: number) => shared(sheet.translate([0, y, z]), cover);
-    assert.ok(moved(0) < 1e-3);
-    assert.ok(moved(0.3) > 1); // the ridges stop it on the way in
-    assert.ok(moved(-0.1) > 50); // the lip stops it on the way out
-  }
-  // Pushed fully under one pair of ridges, the far edge has to squeeze past the
-  // other pair by a tenth of a millimeter.
-  const across = 2 * front.size + front.ridge.depth - 2 * 53.4;
-  assert.ok(Math.abs(across - 0.1) < 1e-6);
-});
-test("the preview places the picture parts where they fit", () => {
-  const blank = partNames.map(
-    () => new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial()),
-  );
-  const built = assembly(withPicture(blank, relief), 90, false);
-  const [sheet, post] = built
-    .slice(6)
-    .map((o) => new T.Box3().setFromObject(o));
+const solid = new wasm.Manifold(
+  new wasm.Mesh({
+    numProp: 3,
+    vertProperties: new Float32Array(cover.position),
+    triVerts: new Uint32Array(cover.index),
+  }),
+);
+const section = new wasm.CrossSection(solid.slice(front.face / 2).toPolygons());
+const blank = partNames.map(
+  () => new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial()),
+);
+
+test("the cover is one closed print that only lacks the openings", async () => {
+  assert.equal(solid.status(), "NoError");
+  assert.equal(solid.decompose().length, 1);
+  withPicture(blank, cover); // checks the mesh again
+  const { openCover } = await frameSolids();
+  const volume = openCover.volume() - solid.volume();
+  // Everything taken away lies in the thin face, inside the picture.
+  const area = 60 ** 2 * 4 - section.area();
+  assert.ok(Math.abs(volume - area * front.face) < 1, `${volume} ${area}`);
+  const { min, max } = solid.boundingBox();
   assert.deepEqual(
-    built.slice(6).map((o) => o.name),
-    pictureNames,
+    [...min, ...max].map((v) => +v.toFixed(2)),
+    [-60, -60, 0, 60, 60, plate + 10],
   );
-  const face = lid(90) + plate;
-  assert.ok(Math.abs(sheet.min.z - (face - front.back)) < 1e-4);
-  assert.ok(sheet.max.z <= face); // nothing sticks out of the front
-  assert.ok(Math.abs(post.min.z - 91.6) < 1e-4); // the seat of the LED board
-  // The wires cross behind the panel, clear of it.
-  for (const wire of wires(90, "left", true))
-    assert.ok(new T.Box3().setFromObject(wire).max.z < sheet.min.z - 1);
 });
-test("the guide explains the picture parts only for a picture", () => {
+test("the preview shows the openings of the print", () => {
+  // The print lies on its face, so the picture is mirrored there.
+  const shown = new wasm.CrossSection(
+    cover.openings.map((loop) => loop.map(([x, y]) => [-x, y])),
+  );
+  const square = wasm.CrossSection.square([120, 120], true);
+  const printed = square.subtract(section);
+  assert.ok(printed.area() > 2000);
+  assert.ok(printed.subtract(shown).area() < 0.1);
+  assert.ok(shown.subtract(printed).area() < 0.1);
+});
+test("a 0.4 mm nozzle can print the picture, and it holds the LED", () => {
+  const r = front.bar / 2 - 0.05;
+  const lost = section.subtract(
+    section.offset(-r, "Round", 2, 24).offset(r + 0.02, "Round", 2, 24),
+  );
+  // Only pointed tips are thinner than a line.
+  const tips = lost.decompose().map((c) => c.area());
+  assert.ok(Math.max(0, ...tips) < 0.1, `${Math.max(...tips)}`);
+  // The middle reaches the ring by necks of at least 2 mm.
+  const middle = section
+    .offset(-1, "Round", 2, 24)
+    .decompose()
+    .find((c) => c.intersect(wasm.CrossSection.circle(1)).area() > 0)!;
+  const { min, max } = middle.bounds();
+  assert.ok(max[0] - min[0] > 110 && max[1] - min[1] > 110);
+});
+test("the paper and wires fit behind the picture", () => {
+  const built = assembly(withPicture(blank, cover), 90, false);
+  assert.equal(built.length, 6);
+  const box = new T.Box3().setFromObject(built[1]);
+  assert.ok(Math.abs(box.max.z - lid(90) - plate) < 1e-4);
+  const inner = 58 - joint.clearance - joint.rimWidth;
+  assert.ok(front.sheet.half < inner && front.sheet.half > front.half);
+  // The card covers the opening of the ring and clears the wire holes.
+  const { half, corner } = front.card;
+  assert.ok(half > inner && half < 56.9);
+  assert.ok((2 * half - corner) * Math.SQRT1_2 < 78.4 - 1 - 1);
+  // The wires cross behind the paper, clear of it.
+  for (const wire of wires(90, "left", true))
+    assert.ok(
+      new T.Box3().setFromObject(wire).max.z < lid(90) + plate - front.face - 2,
+    );
+});
+test("the guide asks for paper only with a picture, and never for white filament", () => {
   const plain = guide(90, 730, "left"),
     picture = guide(90, 730, "left", true);
-  assert.doesNotMatch(plain, /white filament|filament change|front picture/);
-  assert.match(picture, /turns white at a height of 2 mm/);
-  assert.match(picture, /Eight printed parts/);
-  assert.match(picture, /Fit the front picture/);
-  for (const text of [plain, picture])
+  assert.doesNotMatch(plain, /tracing paper|white card/i);
+  assert.match(picture, /White card.* at least 113 mm square/);
+  assert.match(picture, /Tracing paper, at least 106 mm square/);
+  assert.match(picture, /Print everything in black/);
+  assert.match(picture, /Fit the paper behind the picture/);
+  for (const text of [plain, picture]) {
+    assert.match(text, /Six printed parts/);
+    assert.doesNotMatch(text, /[$`{}]|undefined|NaN/);
+    assert.doesNotMatch(text, /white filament|filament change/);
     for (const section of text.split("## ").slice(1))
       (section.match(/^\d+(?=\. )/gm) ?? []).forEach((n, i) =>
         assert.equal(Number(n), i + 1),
       );
+  }
 });
 
 test("the picture glows evenly and the shadow stays dark", (t) => {
-  const { prints, height, corner } = readZip(
-    readFileSync("example/Castshade.zip"),
-  );
-  assert.equal(prints["Front picture"].length, 3 * panel.index.length);
+  const zip = readFileSync("example/Castshade.zip");
+  const { prints, height, corner, paper } = readZip(zip);
+  assert.ok(paper);
+  const print = readStl(unzipSync(zip)["Front cover.stl"]);
+  assert.equal(print.length, 3 * cover.index.length);
   assert.ok(
-    prints["Front picture"].every(
+    print.every(
       (v, i) =>
-        Math.abs(v - panel.position[3 * panel.index[(i / 3) | 0] + (i % 3)]) <
+        Math.abs(v - cover.position[3 * cover.index[(i / 3) | 0] + (i % 3)]) <
         1e-4,
     ),
   );
   const depth = height + 9 + plate;
-  const trace = tracer(install(prints, height, { corner }));
+  const trace = tracer(install(prints, height, { corner }, paper));
   const lamp = { height: height - 0.15 },
     p = [0, 0, 0],
     rand = random(5);
-  // White above 2 mm on the wall plate and on the back of the panel.
+  // White card on the wall plate and tracing paper on the cover. The rest is
+  // black.
   const albedo = ([x, y, z]: number[]) =>
-    z >= 2 && z < 12.5 && Math.max(Math.abs(x), Math.abs(y)) < 57.95
-      ? 0.65
-      : Math.abs(depth - z - front.back) < 0.005 &&
-          Math.max(Math.abs(x), Math.abs(y)) < front.size
-        ? 0.7
+    z > 12.65 && z < 12.75 && Math.max(Math.abs(x), Math.abs(y)) < 56.5
+      ? 0.8
+      : Math.abs(depth - z - front.face - 0.05) < 0.005 &&
+          Math.max(Math.abs(x), Math.abs(y)) < 53
+        ? 0.3
         : 0.05;
   // Bounced light per unit of candela/mm² that reaches a surface at `o`.
   function gather(o: number[], m: number[]) {
@@ -185,19 +183,17 @@ test("the picture glows evenly and the shadow stays dark", (t) => {
     let sum = 0,
       n = 0;
     while (n < 6000) {
-      const r = k ? 10 * k : 4.05,
+      const r = k ? 10 * k : 4.55,
         a = 2 * Math.PI * rand();
       const x = r * Math.cos(a),
         y = r * Math.sin(a);
       if (Math.max(Math.abs(x), Math.abs(y)) > front.half) continue;
-      sum += gather([x, y, depth - front.back - 0.01], [0, 0, -1]);
+      sum += gather([x, y, depth - front.face - 0.06], [0, 0, -1]);
       n++;
     }
     return (sum / n) * 0.25 * 1e6; // 0.25 cd, in lux
   });
-  t.diagnostic(
-    `lux behind the picture: ${rings.map((v) => v.toFixed(1)).join(" ")}`,
-  );
+  t.diagnostic(`lux on the paper: ${rings.map((v) => v.toFixed(1)).join(" ")}`);
   rings.forEach((v, k) =>
     assert.ok(Math.abs(v - frontLux[k]) < 0.5, `${10 * k} mm: ${v}`),
   );
