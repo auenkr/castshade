@@ -12,7 +12,7 @@ import {
   outer,
   plate,
 } from "../src/editor/geometry.ts";
-import { ledSpec, stackDepth } from "../src/editor/led.ts";
+import { ledSpec, stackDepth, wire } from "../src/editor/led.ts";
 import { mount } from "../src/editor/wallPlate.ts";
 
 export async function buildFrame() {
@@ -81,19 +81,55 @@ export async function buildFrame() {
       ]),
     ]),
   );
-  const wall = slab.subtract(union(slots)).add(rim());
+  // Wires drop through a hole in either bottom corner of the rings and leave
+  // sideways through a groove in the back of the wall plate.
+  const w = ledSpec.channelWidth,
+    groove = ledSpec.channelDepth;
+  const top = plate + joint.rimHeight + 1;
+  const near = wire.radius - wire.hole / 2,
+    far = wire.radius + wire.hole / 2;
+  const corners = (profile: [number, number][]) =>
+    union(
+      [-45, -135].map((turn) =>
+        extrude([profile], w)
+          .rotate([90, 0, 0])
+          .translate([0, w / 2, 0])
+          .rotate([0, 0, turn]),
+      ),
+    );
+  const wall = slab
+    .add(rim())
+    .subtract(union(slots))
+    .subtract(
+      corners([
+        [near, -1],
+        [far, -1],
+        [far, top],
+        [near, top],
+      ]),
+    )
+    .subtract(
+      box(2 * outer + 2, wire.exit, groove + 1, [
+        -outer - 1,
+        -wire.radius * Math.SQRT1_2 - wire.exit / 2,
+        -1,
+      ]),
+    );
   // The post holds the light center in the emitter plane.
   const post = lid(0) - stackDepth;
-  const w = ledSpec.channelWidth;
   const cover = slab
     .add(rim())
     .add(rod(4, post + 1, 0, 0, plate - 1))
     .subtract(rod(2.5, post + 1, 0, 0, plate))
     .subtract(
-      box(w, outer + 1 + w / 2, ledSpec.channelDepth, [
-        -w / 2,
-        -w / 2,
-        plate - ledSpec.channelDepth,
+      corners([
+        [-w, plate - groove],
+        [near, plate - groove],
+        [far, plate], // this ramp turns the wires up into the hole
+        [far, top],
+        [near, top],
+        [near, plate],
+        [-w, plate],
       ]),
     );
   return [wall, cover].map((solid) => {

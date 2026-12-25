@@ -1,5 +1,6 @@
 import { Vector3, type Mesh } from "three";
 import { N, R, start } from "./geometry.ts";
+import type { Corner } from "./led.ts";
 
 // The ring at the wall end blocks a little more than the lid.
 export const excludedWidth = (height: number) =>
@@ -78,6 +79,31 @@ export function simulate(
     }
   }
   return blocked;
+}
+
+// The two wires cross the light in one of the bottom corners. Choose the corner
+// with the least light along the way, where their thin line shows least.
+export function darkCorner(
+  blocked: Uint8Array,
+  height: number,
+  diameter: number,
+): Corner {
+  const n = Math.sqrt(blocked.length);
+  const light = (side: number) => {
+    let sum = 0;
+    for (
+      let r = excludedWidth(height) * Math.SQRT1_2;
+      r < diameter / 2;
+      r += diameter / n
+    ) {
+      const at = r * Math.SQRT1_2 * (n / diameter);
+      const x = Math.floor(n / 2 + side * at),
+        y = Math.floor(n / 2 + at);
+      for (let k = -2; k <= 2; k++) sum += +!blocked[y * n + x + k];
+    }
+    return sum;
+  };
+  return light(-1) < light(1) ? "left" : "right";
 }
 
 export function compare(

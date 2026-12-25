@@ -1,6 +1,6 @@
 import { frontCover, wallPlate } from "./frame.ts";
 import { mount, mountingTemplate } from "./wallPlate.ts";
-import { ledSpec, stackDepth } from "./led.ts";
+import { ledSpec, stackDepth, wire, type Corner } from "./led.ts";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -109,7 +109,7 @@ export function boxDimensions(height: number) {
   return `${2 * outer} × ${2 * outer} × ${(lid(height) + plate).toFixed(1)} mm`;
 }
 
-export function guide(height: number, diameter: number) {
+export function guide(height: number, diameter: number, corner: Corner) {
   return `Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
 1. Print six parts in mm as supplied (rims up, sides with the pegs up) using matte black filament. Lighter colors let stray light into the shadow. Use a 0.4 mm nozzle, variable line width, 0.08 mm layers and solid fill. Check thin features and sloped cuts in your slicer. The wall plate and front cover fit every design. The four sides fit any design with the same ${height} mm LED distance.
@@ -120,11 +120,13 @@ export function guide(height: number, diameter: number) {
 
 4. Use one ${ledSpec.part} white LED on a separate Ø10 × 1 mm round PCB with rear contacts inside the Ø5 mm bore. Use the manufacturer footprint (two 0.8 × 0.8 mm pads with 0.85 mm gap). Center the LED horizontally, long axis left to right. Solder the LED and leads before mounting. Use an external regulated 20 mA constant-current LED driver with suitable voltage compliance (3.3 V typical, 4 V maximum forward drop at 20 mA). Observe polarity. Never connect directly to 5 V or mains.
 
-Feed two fine insulated leads (each ≤0.6 mm OD) through the ${(lid(height) - height - stackDepth).toFixed(2)} mm post on the front cover, then along the 2 × 1.2 mm groove and under the rim to the top edge. Glue only the PCB to the post. The LED lens must face the wall. Its position decides how sharp and complete the outer shadow is, so check it before the glue sets: lay a straight edge across the rim of the front cover, and the front of the lens should sit ${(joint.rimHeight - lid(0) - ledSpec.lightCenter).toFixed(2)} mm below it. Up to 0.15 mm closer to the straight edge is fine. If it sits any deeper, add a thin paper shim under the board, because a deep LED cuts off the outer shadow. If it sits too high, sand the end of the post. Keep glue off the lens and provide strain relief.
+Use two enamelled copper wires, each 0.2 mm thick (SWG 36 or AWG 32). Scrape and tin their ends. Looking at the wall, this design hides them in the bottom ${corner} corner, where the picture is darkest. The front cover has the same groove for both bottom corners, with the grooves pointing down. While you look at the inside of the cover, left and right are swapped, so use the groove on your ${corner === "left" ? "right" : "left"}. Feed the wires through the ${(lid(height) - height - stackDepth).toFixed(2)} mm post, then push them along the groove and under the rim. The ramp at the end turns them up through the corner hole. Hold them in the groove with a drop of glue. Glue only the PCB to the post. The LED lens must face the wall. Its position decides how sharp and complete the outer shadow is, so check it before the glue sets: lay a straight edge across the rim of the front cover, and the front of the lens should sit ${(joint.rimHeight - lid(0) - ledSpec.lightCenter).toFixed(2)} mm below it. Up to 0.15 mm closer to the straight edge is fine. If it sits any deeper, add a thin paper shim under the board, because a deep LED cuts off the outer shadow. If it sits too high, sand the end of the post. Keep glue off the lens and provide strain relief.
 
-5. Dots on the inside of each side give its number. Looking at the wall, fit ${names.map((name, i) => `${name}: side ${i + 1}`).join(", ")}. The end with the dots goes against the front cover. Line up the pegs with the sockets in the wall plate and front cover, then press each end straight in until it clicks. Fit all four sides before hanging the box.
+5. Dots on the inside of each side give its number. Looking at the wall, fit ${names.map((name, i) => `${name}: side ${i + 1}`).join(", ")}. The end with the dots goes against the front cover. Line up the pegs with the sockets in the wall plate and front cover, then press each end straight in until it clicks. Before you fit the last side, pass both wires through the hole in the bottom ${corner} corner of the wall plate. After the last side clicks in, pull the slack out gently from behind. The wires should run straight, one behind the other, because thick, loose or side-by-side wires cast a darker line. The preview already includes their thin line. Hold them behind the plate with a small piece of tape.
 
-6. To take a side off, switch off the power and lift the box off its wall screws first. Each end of a side has a narrow gap at its very edge, beside the front cover or wall plate, and a second slit a little further in. Slide a thin flat screwdriver into the edge gap, about 10 mm to one side of the middle. On the top side this also keeps the blade away from the wires. Twist gently to push the springy strip away from the cover and lift that end. Then do the same at the wall plate. The other sides stay in place. Sides made for a different LED distance do not fit.`;
+The groove across the back of the wall plate hides the wires. Lead them out sideways at either edge, flat against the wall. To hide them completely, drill a hole in the wall anywhere behind this groove (marked on the template) and pass them through it. Check for hidden cables and pipes first. Leave some slack so that the box can still lift off the wall screws.
+
+6. To take a side off, switch off the power and lift the box off its wall screws first. Each end of a side has a narrow gap at its very edge, beside the front cover or wall plate, and a second slit a little further in. Slide a thin flat screwdriver into the edge gap, about 10 mm to one side of the middle. Twist gently to push the springy strip away from the cover and lift that end. Then do the same at the wall plate. The other sides stay in place. Sides made for a different LED distance do not fit.`;
 }
 export function archive(items: ReturnType<typeof parts>, instructions: string) {
   const files: Record<string, Uint8Array> = {
@@ -182,8 +184,54 @@ export function assembly(
   });
 }
 
+// The two wires as straight runs: out of the post, along the cover, down one
+// corner and out sideways behind the wall plate. They are not printed, but the
+// simulation includes them because the run between the rings crosses the light.
+export function wires(height: number, corner: Corner) {
+  const side = corner === "left" ? -1 : 1;
+  const material = new T.MeshStandardMaterial({ color: 0x9a5a34 });
+  const front = lid(height) + 0.15,
+    back = ledSpec.channelDepth / 2;
+  return [-1, 1].flatMap((sign) => {
+    const at = (wire.radius + (sign * wire.apart) / 2) * Math.SQRT1_2;
+    const path = [
+      [sign * 0.45, 0, height + stackDepth],
+      [sign * 0.2 * Math.SQRT1_2, sign * side * 0.2 * Math.SQRT1_2, front],
+      [side * at, -at, front],
+      [side * at, -at, back],
+      [side * outer, -at, back],
+    ].map((p) => new T.Vector3(...p));
+    return path.slice(1).map((to, i) => {
+      const from = path[i];
+      const run = to.clone().sub(from);
+      const obj = new T.Mesh(
+        new T.CylinderGeometry(
+          wire.diameter / 2,
+          wire.diameter / 2,
+          run.length(),
+          12,
+        ),
+        material,
+      );
+      obj.name = "Wire";
+      obj.position.copy(from).add(to).divideScalar(2);
+      obj.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        run.normalize(),
+      );
+      obj.updateMatrixWorld();
+      return obj;
+    });
+  });
+}
+
 // Purchased components are for inspection only. Keep them out of the STL.
-export function ledAssembly(height: number, color: string) {
+export function ledAssembly(
+  height: number,
+  color: string,
+  corner: Corner,
+  split = false,
+) {
   const group = new T.Group();
   const spec = ledSpec;
   function add(
@@ -231,22 +279,8 @@ export function ledAssembly(height: number, color: string) {
     0,
     front + spec.depth + spec.boardDepth / 2,
   ).rotation.x = Math.PI / 2;
-  for (const sign of [-1, 1]) {
-    const x = sign * 0.45;
-    const z = lid(height) + ledSpec.channelDepth / 2;
-    const path = new T.CurvePath<T.Vector3>();
-    const bend = new T.Vector3(x, 0, z);
-    path.add(new T.LineCurve3(new T.Vector3(x, 0, height + stackDepth), bend));
-    path.add(new T.LineCurve3(bend, new T.Vector3(x, outer, z)));
-    add(
-      "Insulated lead",
-      new T.TubeGeometry(path, 80, 0.25, 8, false),
-      new T.MeshStandardMaterial({ color: sign > 0 ? 0xc84332 : 0x272729 }),
-      0,
-      0,
-      0,
-    );
-  }
+  if (split) return group;
+  wires(height, corner).forEach((obj) => group.add(obj));
   return group;
 }
 
@@ -258,6 +292,7 @@ export function render(
   split: boolean,
   cutaway: boolean,
   ledColor: string,
+  corner: Corner,
 ) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   el.append(r.domElement);
@@ -283,7 +318,7 @@ export function render(
   scene.add(light, new T.HemisphereLight(0xffffff, 0x807870, 1.65));
   const built = assembly(items, height, split);
   scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 3));
-  const electronics = ledAssembly(height, ledColor);
+  const electronics = ledAssembly(height, ledColor, corner, split);
   electronics.position.set(split ? 103 : 0, 0, split ? 22 : 0);
   scene.add(electronics);
   const glow = new T.SpotLight(ledColor, 4200, 0, Math.PI / 2, 0.6);

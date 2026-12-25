@@ -4,6 +4,7 @@ import Module, { type Manifold } from "manifold-3d";
 import * as T from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildFrame } from "../scripts/frame.ts";
+import { ledSpec } from "../src/editor/led.ts";
 import * as frame from "../src/editor/frame.ts";
 import {
   axes,
@@ -17,7 +18,7 @@ import {
   plate,
   R,
 } from "../src/editor/geometry.ts";
-import { assembly, parts, partNames } from "../src/editor/model.ts";
+import { assembly, parts, partNames, wires } from "../src/editor/model.ts";
 
 const wasm = await Module();
 wasm.setup();
@@ -27,7 +28,10 @@ for (let i = 0; i < N * N; i++)
     art.fill(0, 4 * i, 4 * i + 3);
 
 function solid(mesh: T.Mesh): Manifold {
-  const g = mergeVertices(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
+  const source = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+  source.deleteAttribute("normal");
+  source.deleteAttribute("uv");
+  const g = mergeVertices(source);
   const m = new wasm.Manifold(
     new wasm.Mesh({
       numProp: 3,
@@ -105,6 +109,21 @@ for (const [height, diameter] of [
           overlap(solids[i], solids[j]) < 1e-3,
           `${partNames[i]} collides with ${partNames[j]}`,
         );
+    // The wires run through the grooves and corner holes without touching, also
+    // when they are a little off, and they leave behind the wall plate.
+    for (const corner of ["left", "right"] as const)
+      for (const run of wires(height, corner)) {
+        const wire = solid(run);
+        const slack = [-0.1, 0, 0.1].flatMap((x) =>
+          [-0.1, 0, 0.1].map((y) => wire.translate([x, y, 0])),
+        );
+        for (const moved of slack)
+          for (const part of solids)
+            assert.ok(overlap(moved, part) < 1e-3, `${corner} wire is blocked`);
+        const { min, max } = wire.boundingBox();
+        assert.ok(min[2] > 0.3 && max[2] < lid(height) + ledSpec.channelDepth);
+        assert.ok(Math.max(-min[0], max[0], -min[1], max[1]) < 30.01);
+      }
     axes.forEach(([nx, ny], side) => {
       const others = wasm.Manifold.union(
         solids.filter((_, i) => i !== side + 2),

@@ -15,7 +15,13 @@ import {
   N,
 } from "../src/editor/geometry.ts";
 import { ledSpec } from "../src/editor/led.ts";
-import { ledAssembly, parts, assembly, archive } from "../src/editor/model.ts";
+import {
+  ledAssembly,
+  parts,
+  assembly,
+  archive,
+  wires,
+} from "../src/editor/model.ts";
 const white = new Uint8ClampedArray(N * N * 4).fill(255);
 test("reject uniform art, hidden art and dimensions outside the calibrated range", () => {
   for (const invert of [true, false])
@@ -241,7 +247,7 @@ test("compact box fits the projected circle and keeps the post out of the apertu
   assert.ok(Math.abs(size.y - 60) < 1e-4);
   assert.ok(Math.abs(size.z - 83.4) < 1e-4);
   assert.ok(Math.abs(size.x / d.diameter - 0.08) < 1e-6);
-  const electronics = ledAssembly(d.height, "#fff");
+  const electronics = ledAssembly(d.height, "#fff", "left");
   const lens = new T.Box3().setFromObject(
     electronics.getObjectByName(ledSpec.part)!,
   );
@@ -265,13 +271,14 @@ test("compact box fits the projected circle and keeps the post out of the apertu
         1e-4,
     );
   }
-  assert.equal(new T.Box3().setFromObject(electronics).min.z, lens.min.z);
   // Measure the printed recess from the wall, both on and off the cable path.
   for (const [x, y, depth] of [
-    [0, 1, 1.2],
-    [0, 29.9, 1.2],
-    [1.1, 20, 0],
-    [0, -2, 0],
+    [0, 0, 1.2],
+    [15, -15, 1.2],
+    [-15, -15, 1.2],
+    [15.8, -15, 0],
+    [15, 15, 0],
+    [0, 20, 0],
   ]) {
     const ray = new T.Raycaster(new T.Vector3(x, y, 0), new T.Vector3(0, 0, 1));
     const hit = ray.intersectObject(components[1], false)[0];
@@ -286,10 +293,32 @@ test("compact box fits the projected circle and keeps the post out of the apertu
   const withMount = simulate(
     [
       ...components,
-      ...electronics.children.filter((m): m is T.Mesh => m instanceof T.Mesh),
+      ...electronics.children.filter(
+        (m): m is T.Mesh => m instanceof T.Mesh && m.name !== "Wire",
+      ),
     ],
     d.height,
     d.diameter,
   );
   assert.deepEqual(withMount, withoutMount);
+  // Only the thin line along the chosen corner may differ with the wires in.
+  for (const [corner, side] of [
+    ["left", -1],
+    ["right", 1],
+  ] as const) {
+    const withWires = simulate(
+      [...components, ...wires(d.height, corner)],
+      d.height,
+      d.diameter,
+    );
+    let line = 0;
+    withWires.forEach((v, i) => {
+      if (v === withoutMount[i]) return;
+      line++;
+      const x = (i % N) + 0.5 - N / 2,
+        y = Math.floor(i / N) + 0.5 - N / 2;
+      assert.ok(Math.abs(side * x - y) < 6 && y > 0);
+    });
+    assert.ok(line > 100);
+  }
 });

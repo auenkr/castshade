@@ -1,6 +1,6 @@
 import { Mesh } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-import { assembly, partNames } from "../src/editor/model.ts";
+import { assembly, partNames, wires } from "../src/editor/model.ts";
 import { gunzipSync } from "node:zlib";
 import { penumbra, shade } from "../src/editor/lighting.ts";
 import { HD, simulate } from "../src/editor/simulator.ts";
@@ -125,6 +125,7 @@ try {
     "true",
   );
   assert.match(instructions, /until it clicks/);
+  assert.match(instructions, /out sideways at either edge/);
   assert.doesNotMatch(instructions, /M2/);
   const diameter = p.locator(
     'aside [aria-label="Projection diameter"] [role=slider]',
@@ -361,6 +362,7 @@ try {
   );
   const guide = new TextDecoder().decode(updated["Assembly.txt"]);
   const height = Number(guide.match(/LED center (\d+) mm/)[1]);
+  const corner = guide.match(/bottom (left|right) corner/)[1];
   assert.ok(height >= 60 && height <= 90);
   assert.ok(guide.includes((height + 11.4).toFixed(1) + " mm"));
   assert.ok(
@@ -372,7 +374,7 @@ try {
     ).includes((height + 11.4).toFixed(1) + " mm"),
   );
   const simulated = simulate(
-    assembly(reloaded, height, false),
+    [...assembly(reloaded, height, false), ...wires(height, corner)],
     height,
     750,
     HD,

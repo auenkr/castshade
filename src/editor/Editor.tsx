@@ -61,6 +61,7 @@ import {
 } from "./crop";
 import Generator from "./generate.worker.ts?worker&inline";
 import type { Response as GenerationResponse } from "./generate.worker";
+import type { Corner } from "./led";
 import { unpack, parts, render, download, guide, boxDimensions } from "./model";
 
 function Range({
@@ -120,6 +121,7 @@ type Selection = {
 };
 type Verified = {
   height: number;
+  corner: Corner;
   limits: { minHeight: number; minDiameter: number };
   selection: Selection;
   items: ReturnType<typeof parts>;
@@ -143,6 +145,7 @@ export function Editor({ throne }: { throne: boolean }) {
   const result = verified?.items;
   const shownDiameter = verified?.selection.diameter ?? diameter;
   const shownHeight = verified?.height ?? maxLedHeight;
+  const corner = verified?.corner ?? "right";
   const [previewHeight, setPreviewHeight] = useState<number>();
   const heightMM = previewHeight ?? shownHeight;
   const overlap = verified?.overlap ?? 0,
@@ -307,6 +310,7 @@ export function Editor({ throne }: { throne: boolean }) {
               .putImageData(new ImageData(data.shadow, HD, HD), 0, 0);
             commit({
               height: data.height,
+              corner: data.corner,
               selection: choice,
               limits: data.limits,
               items,
@@ -356,11 +360,12 @@ export function Editor({ throne }: { throne: boolean }) {
         split,
         cutaway,
         led,
+        corner,
       );
     } catch {
       G(true);
     }
-  }, [model, result, shownHeight, zoom, split, cutaway, led]);
+  }, [model, result, shownHeight, zoom, split, cutaway, led, corner]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !pending && !dialog.current?.open) F(false);
@@ -369,7 +374,7 @@ export function Editor({ throne }: { throne: boolean }) {
     return () => window.removeEventListener("keydown", key);
   }, [pending]);
   const limits = verified?.limits ?? { minHeight: 60, minDiameter: 32 };
-  const instructions = guide(shownHeight, shownDiameter * 10);
+  const instructions = guide(shownHeight, shownDiameter * 10, corner);
   return (
     <div
       className="app"

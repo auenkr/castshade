@@ -22,10 +22,13 @@ for (const [name, least] of [
   ["Throne", 0.95],
 ] as const)
   test(`${name}: light traced through the exported files matches the preview`, (t) => {
-    const { prints, height, diameter } = readZip(
-      readFileSync(`example/${name}.zip`),
-    );
-    const box = install(prints, height);
+    const {
+      prints,
+      height,
+      diameter,
+      corner: side,
+    } = readZip(readFileSync(`example/${name}.zip`));
+    const box = install(prints, height, { corner: side });
     // The app's own preview, averaged onto a coarse grid.
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(box, 3));
@@ -185,6 +188,46 @@ for (const [name, least] of [
       `beside the box: ${bright} lit points, brightest ${(100 * worst).toFixed(0)}%`,
     );
     assert.equal(bright, 0);
+
+    // The hidden wires cast a thin line. Measure its middle where the wall would
+    // be fully lit, and check that the app's own preview shows the same.
+    const bare = tracer(install(prints, height));
+    const beside = tracer(
+      install(prints, height, { corner: side, beside: true }),
+    );
+    const line = [0, 0, 0];
+    let points = 0;
+    for (let r = 60; r < 0.47 * diameter; r += 0.5) {
+      const x = (side === "left" ? -r : r) * Math.SQRT1_2,
+        y = -r * Math.SQRT1_2;
+      const share = (t: typeof trace) => {
+        const rand = random(7);
+        let seen = 0;
+        for (let s = 0; s < 256; s++) {
+          emit({ height: lens }, x, y, 0, rand, p);
+          seen += +(
+            t(x, y, 0, p[0] - x, p[1] - y, p[2], 0.999999, true).triangle < 0
+          );
+        }
+        return seen / 256;
+      };
+      if (share(bare) < 1) continue;
+      points++;
+      const col = Math.floor((x / diameter + 0.5) * size),
+        row = Math.floor((0.5 - y / diameter) * size);
+      line[0] += 1 - share(trace);
+      line[1] += soft[row * size + col] / 255;
+      line[2] += 1 - share(beside);
+    }
+    if (points < 20)
+      t.diagnostic(`the wires in the ${side} corner stay in the shadow`);
+    else {
+      const [traced, shown, loose] = line.map((v) => v / points);
+      t.diagnostic(
+        `the wires in the ${side} corner block ${(100 * traced).toFixed(0)}% of the light, ${(100 * shown).toFixed(0)}% in the preview, ${(100 * loose).toFixed(0)}% side by side`,
+      );
+      assert.ok(traced < 0.35 && Math.abs(traced - shown) < 0.05);
+    }
 
     // The datasheet does not say where the light leaves the lens. This is the
     // worst case, with all of it from the front face.

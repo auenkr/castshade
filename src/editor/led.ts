@@ -16,9 +16,20 @@ export const ledSpec = {
   // Design choices for the separate carrier and power leads (mm).
   boardRadius: 5,
   boardDepth: 1,
-  channelWidth: 2,
+  channelWidth: 1,
   channelDepth: 1.2,
 } as const;
+// Two enamelled wires run inside the box from the cover to the wall plate, down
+// one of the two bottom corners. Seen from the LED they sit one behind the
+// other, so they cast a single thin line. Distances are from the box center.
+export const wire = {
+  diameter: 0.2,
+  radius: 36, // to the middle of the corner holes
+  apart: 0.6,
+  hole: 2, // along the diagonal; as wide as the channel in the cover
+  exit: 2.2, // width of the groove across the back of the wall plate
+} as const;
+export type Corner = "left" | "right";
 // From the light center to the back of the carrier board.
 export const stackDepth =
   ledSpec.depth + ledSpec.boardDepth - ledSpec.lightCenter;

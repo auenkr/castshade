@@ -2,8 +2,9 @@ import { penumbra, shade, wallRGB } from "./lighting";
 import { projectionIssue } from "./validation";
 import { rankDesigns, maxLedHeight } from "./autoHeight";
 import { projectionLimits } from "./geometry";
-import { parts, assembly, type PackedMesh } from "./model";
-import { simulate, compare, HD } from "./simulator";
+import type { Corner } from "./led";
+import { parts, assembly, wires, type PackedMesh } from "./model";
+import { simulate, compare, darkCorner, HD } from "./simulator";
 
 export type Request = {
   pixels: Uint8ClampedArray;
@@ -18,6 +19,7 @@ export type Response =
   | { error: string }
   | {
       height: number;
+      corner: Corner;
       meshes: PackedMesh[];
       shadow: Uint8ClampedArray<ArrayBuffer>;
       overlap: number;
@@ -48,6 +50,10 @@ function selectBox({ pixels, threshold, invert, diameter }: Request) {
         box.height,
         diameter,
       );
+      const corner = darkCorner(blocked, box.height, diameter);
+      simulate(wires(box.height, corner), box.height, diameter).forEach(
+        (v, i) => (blocked[i] |= v),
+      );
       const { overlap } = compare(
         blocked,
         pixels,
@@ -58,7 +64,7 @@ function selectBox({ pixels, threshold, invert, diameter }: Request) {
       );
       if (!overlap)
         throw Error("No matching silhouette. Adjust the crop or threshold.");
-      return { items, blocked, overlap, box };
+      return { items, blocked, overlap, box, corner };
     } catch (error) {
       failure ??= error;
     }
@@ -68,7 +74,7 @@ function selectBox({ pixels, threshold, invert, diameter }: Request) {
 self.onmessage = ({ data }: MessageEvent<Request>) => {
   try {
     const { pixels, threshold, invert, diameter } = data;
-    const { items, blocked, overlap, box: d } = selectBox(data);
+    const { items, blocked, overlap, box: d, corner } = selectBox(data);
     const height = d.height;
     const bridges = d.panels.reduce((n, p) => n + p.bridges, 0);
     // Show support bridges and panel details while the 4K pass runs.
@@ -80,7 +86,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     if (data.previewOnly) return;
     self.postMessage({ stage: "Rendering 4K projection…" });
     const detail = simulate(
-      assembly(items, height, false),
+      [...assembly(items, height, false), ...wires(height, corner)],
       height,
       diameter,
       HD,
@@ -92,6 +98,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     }));
     const result: Response = {
       height,
+      corner,
       meshes,
       limits: projectionLimits(
         pixels,
