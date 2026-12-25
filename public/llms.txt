@@ -1,0 +1,19 @@
+# Castshade
+
+> Castshade is a free browser tool that turns an image into a 3D-printable shadow lamp. It previews the shadow on the wall and exports six STL files that click together into a small wall-mounted box.
+
+- Input: any image that the browser can open, up to 32 MB. It can be chosen, dropped or pasted.
+- Privacy: images are processed in the browser and are not uploaded. No account is needed.
+- Output: a ZIP with six STL files in millimeters, assembly instructions and an SVG wall template. The shadow preview can be saved as a 4096 × 4096 PNG.
+- Shadow size: 32 to 90 cm in diameter, depending on the image. The default is 75 cm.
+- Box size: 60 × 60 mm face, 71.4 to 101.4 mm deep. The box hides a square of about 7 cm in the middle of the shadow.
+- Parts: a wall plate, a front cover and four sides. They join with push-fit keys and latches. Two screws hang the box on the wall.
+- Light: one white Kingbright APT1608QWF/D LED at 20 mA. It sits inside the front cover and faces the wall. Castshade chooses its distance from the wall, from 60 to 90 mm.
+- Wiring: two thin wires run inside the box and exit behind the wall plate.
+- Printing: matte black filament, 0.4 mm nozzle, 0.08 mm layers, solid fill.
+- Best images: bold silhouettes with clear gaps. Thin lines and low-contrast photos can lose detail.
+- Accuracy: light traced through the exported files of two example designs matched 96% and 97% of the preview's shadow area. These are calculations, not measurements of a printed lamp.
+
+## Pages
+
+- [Shadow lamp generator](https://castshade.auenkr.com/): the editor, with an explanation, dimensions, printing tips and common questions below it

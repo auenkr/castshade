@@ -849,3 +849,83 @@ dialog::backdrop {
   margin-top: 3px;
   font-weight: 400;
 }
+#about {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 72px 24px 96px;
+  font-size: 16px;
+  line-height: 1.65;
+  color: #d1d1d5;
+}
+#about h1,
+#about h2,
+#about h3 {
+  display: block;
+  color: #f6f6f7;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+#about h1 {
+  font-size: 30px;
+  font-weight: 660;
+  letter-spacing: -0.8px;
+  margin-bottom: 16px;
+}
+#about h2 {
+  font-size: 21px;
+  margin: 44px 0 12px;
+}
+#about h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 22px 0 4px;
+}
+#about p + p,
+#about .scroll + p {
+  margin-top: 14px;
+}
+#about figure {
+  margin: 32px 0 0;
+}
+#about img {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+#about figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  color: #adadb4;
+}
+#about ol,
+#about ul {
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+#about ol {
+  list-style: decimal;
+}
+#about ul {
+  list-style: disc;
+}
+#about .scroll {
+  overflow-x: auto;
+}
+#about table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+#about th,
+#about td {
+  padding: 10px 12px 10px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #343437;
+}
+#about th {
+  font-weight: 550;
+  color: #f6f6f7;
+  width: 34%;
+}
