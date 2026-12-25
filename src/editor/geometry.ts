@@ -6,7 +6,10 @@ export const R = 28,
   outer = R + thickness,
   plate = 2.4,
   start = 13.5,
-  cols = 120,
+  // Cuts follow a grid of about 0.16 x 0.14 mm cells. A cell at the outer edge
+  // of the picture lands on the wall well inside the blur of the LED.
+  fine = 3, // cells per nozzle width, in both directions
+  cols = 120 * fine,
   defaultDiameterCM = 73,
   maxDiameterCM = 90,
   mountSpacing = 32,
@@ -50,7 +53,12 @@ export const latch = {
   preload: 0.25,
 } as const;
 // A lip inside one end of every miter hides the straight gap to the next side.
-export const seal = { from: 26.9, to: 27.8, depth: 0.8, cells: 3 } as const;
+export const seal = {
+  from: 26.9,
+  to: 27.8,
+  depth: 0.8,
+  cells: 3 * fine,
+} as const;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [
   [0, 1],
@@ -67,11 +75,83 @@ export type Panel = {
 export type Design = { height: number; diameter: number; panels: Panel[] };
 export const lid = (height: number) => height + 9;
 
+// Mark every cell that a solid square of the given value covers.
+function covered(cells: Uint8Array, value: number, size: number) {
+  const marks = new Uint8Array(cells.length);
+  // Rows in a row that hold a full run of the value ending at this column.
+  const depth = new Uint8Array(cols);
+  for (let y = 0; y < cells.length; y += cols)
+    for (let x = 0, run = 0; x < cols; x++) {
+      run = cells[y + x] === value ? run + 1 : 0;
+      if (run < size) depth[x] = 0;
+      else if (depth[x] < size) depth[x]++;
+      if (depth[x] < size) continue;
+      for (let v = 0; v < size; v++)
+        for (let u = 0; u < size; u++) marks[y + x - v * cols - u] = 1;
+    }
+  return marks;
+}
+// Smoothing could also make the two walls of a narrower gap cross.
+function fillGaps(cells: Uint8Array) {
+  const wide = covered(cells, 0, 2);
+  let filled = false;
+  wide.forEach((v, i) => {
+    if (v || cells[i]) return;
+    cells[i] = 1;
+    filled = true;
+  });
+  return filled;
+}
+// The cells are finer than a nozzle can print. Fill gaps narrower than 2 cells
+// (0.3 mm) and widen dark lines to at least 3 cells (0.45 mm). Then drop loose
+// specks under 0.4 mm², which would cost more light as a bridge than they add.
+export function makePrintable(cells: Uint8Array) {
+  const len = cells.length,
+    end = len - cols;
+  fillGaps(cells);
+  const thick = covered(cells, 1, fine);
+  const thin = cells.map((v, i) => +(v && !thick[i]));
+  for (let i = cols; i < end; i++) if (thin[i]) paint(cells, i, 1, 1);
+  fillGaps(cells);
+  const seen = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    if (!cells[i] || seen[i]) continue;
+    const island = [i];
+    seen[i] = 1;
+    for (const j of island)
+      for (const k of [
+        j - cols,
+        j + cols,
+        j % cols ? j - 1 : -1,
+        (j + 1) % cols ? j + 1 : -1,
+      ])
+        if (cells[k] && !seen[k]) {
+          seen[k] = 1;
+          island.push(k);
+        }
+    if (island.length < 2 * fine * fine) for (const j of island) cells[j] = 0;
+  }
+}
+// Darken a rectangle around a cell, reaching this far before and after it.
+function paint(cells: Uint8Array, i: number, before: number, after: number) {
+  const x = i % cols,
+    y = Math.floor(i / cols);
+  const last = cells.length / cols - 1;
+  for (let v = Math.max(0, y - before); v <= Math.min(last, y + after); v++)
+    cells.fill(
+      1,
+      v * cols + Math.max(0, x - before),
+      v * cols + Math.min(cols, x + after + 1),
+    );
+}
+
 // Keep the two end bands and join islands on each individual flat print.
 // No mandatory corner rails, which would draw an X across the image.
 export function connect(cells: Uint8Array) {
   let bridges = 0;
   const len = cells.length;
+  const parent = new Int32Array(len),
+    q = new Int32Array(len);
   for (;;) {
     let changed = true;
     while (changed) {
@@ -88,50 +168,47 @@ export function connect(cells: Uint8Array) {
         }
       }
     }
-    const parent = new Int32Array(len).fill(-1),
-      q = new Int32Array(len);
-    let end = 1;
+    parent.fill(-1);
     parent[0] = 0;
-    function neighbors(i: number) {
-      return [
-        i + cols,
-        i - cols,
-        i % cols ? i - 1 : -1,
-        (i + 1) % cols ? i + 1 : -1,
-      ];
-    }
-    for (let h = 0; h < end; h++)
-      for (const k of neighbors(q[h])) {
-        if (cells[k] && parent[k] === -1) {
-          parent[k] = q[h];
-          q[end++] = k;
-        }
+    q[0] = 0;
+    let end = 1,
+      found = -1;
+    // Flood the connected part first. The queue then holds all of it, so the
+    // same search widens through the light until it meets the nearest island.
+    function visit(k: number, from: number, light: boolean) {
+      if (parent[k] !== -1) return;
+      if (light && cells[k]) {
+        if (found < 0) found = from;
+        return;
       }
-    if (!cells.some((v, i) => v && parent[i] < 0)) return bridges;
+      if (!light && !cells[k]) return;
+      parent[k] = from;
+      q[end++] = k;
+    }
+    for (const light of [false, true])
+      for (let h = 0; h < end && found < 0; h++) {
+        const i = q[h];
+        if (i + cols < len) visit(i + cols, i, light);
+        if (i >= cols) visit(i - cols, i, light);
+        if (i % cols) visit(i - 1, i, light);
+        if ((i + 1) % cols) visit(i + 1, i, light);
+      }
+    if (found < 0) {
+      // Braces, bridges and repaired corners can leave new narrow gaps.
+      if (fillGaps(cells)) continue;
+      return bridges;
+    }
     if (++bridges > 80)
       throw Error("Too many disconnected details. Simplify the image.");
-    search: for (let h = 0; h < end; h++)
-      for (const k of neighbors(q[h])) {
-        if (parent[k] !== -1) continue;
-        if (cells[k]) {
-          const path: number[] = [];
-          for (let j = q[h]; !cells[j]; j = parent[j]) path.push(j);
-          for (const j of path) {
-            cells[j] =
-              cells[j + (j % cols === cols - 1 ? -1 : 1)] =
-              cells[j + cols] =
-                1;
-          }
-          break search;
-        }
-        parent[k] = q[h];
-        q[end++] = k;
-      }
+    const path: number[] = [];
+    for (let j = found; !cells[j]; j = parent[j]) path.push(j);
+    // About 0.9 mm wide.
+    for (const j of path) paint(cells, j, fine - 1, fine);
   }
 }
 
 // Cells across each brace and the least sideways travel between its ends.
-export const brace = { width: 3, lean: 40 } as const;
+export const brace = { width: 3 * fine, lean: 40 * fine } as const;
 
 // Two straight braces that lean in opposite directions stop the open sides
 // racking like a parallelogram. Try every line between the two end bands and
@@ -140,9 +217,10 @@ export function reinforce(cells: Uint8Array, stops: number[], height: number) {
   const rows = cells.length / cols - 2;
   const w: number = brace.width,
     last = cols - w;
-  // Light lost when a brace starts at column x in each row.
+  const middle = fine >> 1;
+  // Light lost when a brace starts at column x. One row per nozzle width will do.
   const cost = new Float64Array(rows * (last + 1));
-  for (let y = 0; y < rows; y++) {
+  for (let y = middle; y < rows; y += fine) {
     let sum = 0;
     for (let x = 0; x < cols; x++) {
       const area = (i: number) => {
@@ -163,11 +241,11 @@ export function reinforce(cells: Uint8Array, stops: number[], height: number) {
   const chosen = [1, -1].map((side) => {
     let best = Infinity,
       ends = [0, 0];
-    for (let from = 0; from <= last; from++)
-      for (let to = 0; to <= last; to++) {
+    for (let from = 0; from <= last; from += fine)
+      for (let to = 0; to <= last; to += fine) {
         if ((to - from) * side < brace.lean) continue;
         let total = 0;
-        for (let y = 0; y < rows && total < best; y++)
+        for (let y = middle; y < rows && total < best; y += fine)
           total += cost[y * (last + 1) + column(from, to, y)];
         if (total < best) {
           best = total;
@@ -200,6 +278,32 @@ export function isDark(
   return pixels[i + 3] >= 128 && lum < threshold !== invert;
 }
 
+// Read the picture between its pixels, so that slanted edges stay straight.
+function darkAt(
+  pixels: Uint8ClampedArray,
+  x: number,
+  y: number,
+  threshold: number,
+  invert: boolean,
+) {
+  const inside = (v: number) => Math.min(N - 1, Math.max(0, v));
+  const left = Math.floor(x - 0.5),
+    top = Math.floor(y - 0.5);
+  const u = x - 0.5 - left,
+    v = y - 0.5 - top;
+  let alpha = 0,
+    sum = 0;
+  for (let j = 0; j < 2; j++)
+    for (let k = 0; k < 2; k++) {
+      const i = 4 * (inside(top + j) * N + inside(left + k));
+      const a = pixels[i + 3] * (j ? v : 1 - v) * (k ? u : 1 - u);
+      alpha += a;
+      sum +=
+        a * (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]);
+    }
+  return alpha >= 127.99 && sum / alpha < threshold !== invert;
+}
+
 export function design(
   pixels: Uint8ClampedArray,
   threshold: number,
@@ -221,7 +325,7 @@ export function design(
     (_, i) =>
       height * (1 - (2 * R * Math.hypot(1, (2 * i) / cols - 1)) / diameter),
   );
-  const rows = Math.floor((stops[0] - start) / 0.42);
+  const rows = fine * Math.floor((stops[0] - start) / 0.42);
   let dark = 0,
     open = 0;
   const panels = axes.map(([nx, ny], side) => {
@@ -234,16 +338,15 @@ export function design(
         const tangent = R * ((2 * (x + 0.5)) / cols - 1);
         const u = ((nx * R + ny * tangent) * mag) / diameter;
         const v = ((ny * R - nx * tangent) * mag) / diameter;
-
-        const i =
-          4 * (Math.floor((0.5 - v) * N) * N + Math.floor((0.5 + u) * N));
-        if (isDark(pixels, i, threshold, invert)) dark++;
+        if (darkAt(pixels, (0.5 + u) * N, (0.5 - v) * N, threshold, invert))
+          dark++;
         else {
           open++;
           cells[y * cols + x] = 0;
         }
       }
     }
+    makePrintable(cells);
     const braces = cells.includes(0) ? reinforce(cells, stops, height) : 0;
     return {
       cells,
@@ -321,7 +424,7 @@ function contours({ cells, stops }: Panel, height: number) {
     // Fair sampled outlines in the panel plane. Limit displacement to keep
     // single-line features and lock both mounting bands and all miter joints.
     let curve = raw;
-    for (let pass = 0; pass < (raw.length < 14 ? 2 : 8); pass++) {
+    for (let pass = 0; pass < (raw.length < 14 * fine ? 6 : 24); pass++) {
       curve = curve.map((v, i) => {
         if (fixed(v)) return v;
         const before = curve[(i + curve.length - 1) % curve.length],
@@ -331,7 +434,7 @@ function contours({ cells, stops }: Panel, height: number) {
           .clone()
           .lerp(midpoint, 0.5)
           .sub(raw[i])
-          .clampLength(0, 0.26)
+          .clampLength(0, 0.11)
           .add(raw[i]);
       });
     }
@@ -360,6 +463,9 @@ function contours({ cells, stops }: Panel, height: number) {
     const clean: Vector2[] = [];
     // Avoid long runs of collinear vertices and nearly zero area STL facets.
     for (const v of smooth) {
+      // The miter is trimmed by the clearance, so the outline must not turn
+      // back inside that strip.
+      if (!fixed(v) && Math.abs(v.x) > R - joint.clearance - 0.02) continue;
       while (clean.length >= 2) {
         const a = clean[clean.length - 2],
           b = clean[clean.length - 1];

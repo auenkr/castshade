@@ -43,19 +43,19 @@ The run between the rings crosses the light. The wires sit one behind the other 
 
 ## Strength
 
-Each side is 2 mm thick and has two diagonal braces that lean in opposite directions. The generator tries every straight line between the end bands and keeps the pair that hides the least lit wall. Braces inside dark artwork are invisible. Others add thin lines to the shadow and lower the overlap score by about 5 to 7 points on the Hanuman and Throne images. Sparse artwork loses more: thin test shapes score about 67%.
+Each side is 2 mm thick and has two diagonal braces that lean in opposite directions. The generator tries every straight line between the end bands and keeps the pair that hides the least lit wall. Braces inside dark artwork are invisible. Others add thin lines to the shadow and lower the overlap score by about 5 to 7 points on the Hanuman and Throne images. Sparse artwork loses more: thin test shapes score about 69%.
 
 [tests/structure.ts](tests/structure.ts) models the four sides as plane-stress finite elements between rigid end rings, using E = 2 GPa. These are the largest values for a 5 N (about 500 g) push, pull or twist at the front cover:
 
 | Design                     | Movement | Peak stress |
 | -------------------------- | -------- | ----------- |
 | Hanuman, earlier glued box | 9.0 mm   | 172 MPa     |
-| Hanuman                    | 0.05 mm  | 6 MPa       |
-| Throne                     | 0.08 mm  | 9 MPa       |
-| Zoro (default)             | 0.03 mm  | 6 MPa       |
+| Hanuman                    | 0.04 mm  | 9 MPa       |
+| Throne                     | 0.05 mm  | 13 MPa      |
+| Zoro (default)             | 0.03 mm  | 7 MPa       |
 | Nearly blank artwork       | 0.6 mm   | 8 MPa       |
 
-Printed PLA typically fails around 50 MPa. Use these figures to compare designs. Peak stress is read at the element corners and rises on a finer mesh (to about 10 MPa for the nearly blank artwork), so treat it as an estimate. The model leaves out play in the joints, the latch slits, flex of the plate and cover, latch release, brace buckling, layer adhesion and drops. Joint play can exceed the movement shown. No print has been load tested. [tests/joints.test.ts](tests/joints.test.ts) intersects the solid parts to check that nothing collides, that every latch blocks its side until released and that each side then lifts out alone, both straight and one end at a time.
+The model merges 3 × 3 cells of the cut grid and scales their stiffness by how much of them is solid. Printed PLA typically fails around 50 MPa. Use these figures to compare designs. Peak stress is read at the element corners and rises on a finer mesh (to about 10 MPa for the nearly blank artwork), so treat it as an estimate. The model leaves out play in the joints, the latch slits, flex of the plate and cover, latch release, brace buckling, layer adhesion and drops. Joint play can exceed the movement shown. No print has been load tested. [tests/joints.test.ts](tests/joints.test.ts) intersects the solid parts to check that nothing collides, that every latch blocks its side until released and that each side then lifts out alone, both straight and one end at a time.
 
 The table treats the ends of each side as rigidly held. In the real joint, a 5 N push at the cover puts about 5 N on each key (about 1 MPa in bending, by hand calculation). The band beside the rear slit bends between its two keys. A cautious estimate adds up to 0.4 mm of movement and 15 MPa there, before any play in the joints.
 
@@ -67,11 +67,11 @@ Open the 3D model and choose **See inside** to inspect the post and LED. **Explo
 
 ## Projection geometry
 
-The wall is at z = 0. For an LED at (0, 0, H) and a target point (x, y, 0), let r = max(|x|, |y|). The ray intersects the inner side at (28x/r, 28y/r, H(1 − 28/r)) in mm. The dominant coordinate selects the panel. The generator samples the image through this mapping. Each cut on the 30 mm outer face follows the same ray as its inner edge. A curved boundary on each panel defines the circular footprint.
+The wall is at z = 0. For an LED at (0, 0, H) and a target point (x, y, 0), let r = max(|x|, |y|). The ray intersects the inner side at (28x/r, 28y/r, H(1 − 28/r)) in mm. The dominant coordinate selects the panel. The generator samples the image through this mapping. The cut grid has 360 columns per side, so one cell is about 0.16 × 0.14 mm. Dark lines are widened to at least 0.4 mm and gaps under about 0.3 mm are filled, because a 0.4 mm nozzle cannot print them. Loose specks under 0.4 mm² are dropped. Each cut on the 30 mm outer face follows the same ray as its inner edge. A curved boundary on each panel defines the circular footprint.
 
 Each panel prints outside face down. Mitered corners avoid continuous corner posts. The generator adds the braces, then connects loose pieces and the two end bands with bridges. An inline browser worker builds the meshes and simulates the shadow by projecting the assembled triangles from the LED onto a 4096 × 4096 pixel wall. It includes support bridges and the blocked center. The generator traces panel outlines, smooths them with bounded displacement, rounds the corners and triangulates the faces with constrained Delaunay triangulation. Miter and mounting boundaries stay fixed.
 
-The default white simulation uses the typical 20 mA intensity and the angular pattern on page 3 of the Kingbright datasheet. The beam is approximated as rotationally symmetric. Direct illumination uses inverse-square distance and the cosine of wall incidence. The preview applies the display curve after adding up the light, so soft shadow edges look as bright as they would on the wall. Display exposure and the last 3% of the circle are visual approximations. The softened mask estimates the emitting area from the 1.1 × 0.8 mm lens face and its 0.5 mm depth. The actual luminous distribution, wall reflectance and scattering can differ. Other colors are preview tints only. Use **4K PNG** to save the square preview. See the [rose LED projection](example/Rose-4K.png). Load the [throne silhouette](public/throne.svg) with `?example=throne` or open its [4K projection](example/Throne-4K.png) and [print files](example/Throne.zip). Image detail near the outer edge is limited by the aperture pitch and oblique rays.
+The default white simulation uses the typical 20 mA intensity and the angular pattern on page 3 of the Kingbright datasheet. The beam is approximated as rotationally symmetric. Direct illumination uses inverse-square distance and the cosine of wall incidence. The preview applies the display curve after adding up the light, so soft shadow edges look as bright as they would on the wall. Display exposure and the last 3% of the circle are visual approximations. The softened mask estimates the emitting area from the 1.1 × 0.8 mm lens face and its 0.5 mm depth. The actual luminous distribution, wall reflectance and scattering can differ. Other colors are preview tints only. Use **4K PNG** to save the square preview. See the [rose LED projection](example/Rose-4K.png). Load the [throne silhouette](public/throne.svg) with `?example=throne` or open its [4K projection](example/Throne-4K.png) and [print files](example/Throne.zip). Image detail near the outer edge is limited mainly by the size of the LED, then by the narrowest line that a nozzle can print.
 
 ## Does the print match the preview?
 
@@ -79,21 +79,21 @@ The default white simulation uses the typical 20 mA intensity and the angular pa
 
 | Zoro / Throne example             | Same shadow area |
 | --------------------------------- | ---------------- |
-| As designed                       | 97% / 96%        |
-| LED 0.15 mm too close to the wall | 95% / 92%        |
-| LED 0.15 mm too far from the wall | 93% / 90%        |
-| LED 0.3 mm too far from the wall  | 82% / 77%        |
+| As designed                       | 98% / 95%        |
+| LED 0.15 mm too close to the wall | 94% / 92%        |
+| LED 0.15 mm too far from the wall | 93% / 92%        |
+| LED 0.3 mm too far from the wall  | 82% / 79%        |
 | LED 0.3 mm off center             | 95% / 91%        |
 
 The LED position matters most. The post therefore holds the lens 0.15 mm forward of the calculated light center. The datasheet does not say how much light leaves the sides of the lens, so this offset is inferred, not measured. If all of it left the front face, the scores would be 94% / 91%. The latches hold the cover at a fixed distance, and the assembly guide explains how to check it with a straight edge.
 
-Rebuilding the sides from 0.1 mm layers and 0.4 mm lines kept 98–99% of the shadow area. Lines printed 0.05 mm too wide kept 95–96%, and 0.2 mm layers 96–97%.
+These print checks used an earlier version with coarser cuts. Rebuilding the sides from 0.1 mm layers and 0.4 mm lines kept 98–99% of the shadow area. Lines printed 0.05 mm too wide kept 95–96%, and 0.2 mm layers 96–97%.
 
 The test also compares the displayed brightness with the traced light over the whole picture, including the edge of the circle. The average difference is about 1% of full scale, and 2% near the edge. Two more checks look for light through the joints. Past the outer edge of the picture, along the four corner directions, less than 0.02% of the sampled rays from the wall to the lens get through. In the dark band between the box and the picture, none of the sampled rays do.
 
-The traced boxes include the wires. In the Zoro example their line never crosses fully lit wall. In the Throne example the middle of the line loses 28% of the light, against 26% in the preview. Wires that lie side by side would take 49%.
+The traced boxes include the wires. In the Zoro example their line never crosses fully lit wall. In the Throne example the middle of the line loses 28% of the light, against 26% in the preview. Wires that lie side by side would take 50%.
 
-Use matte black filament. Light that bounces inside the box adds an average of 0.1% of the neighboring brightness to full shadow with black (5% reflectance) and 5–7% with white (80%). This leaves out light that glows through thin pale plastic or returns from the room.
+Use matte black filament. Light that bounces inside the box adds an average of 0.1% of the neighboring brightness to full shadow with black (5% reflectance) and 6–7% with white (80%). This leaves out light that glows through thin pale plastic or returns from the room.
 
 These are calculations. They do not cover a warped print, a different LED or the brightness that a camera or eye perceives.
 

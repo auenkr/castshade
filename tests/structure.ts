@@ -1,4 +1,11 @@
-import { axes, cols, lid, plate, type Design } from "../src/editor/geometry.ts";
+import {
+  axes,
+  cols as fineCols,
+  fine,
+  lid,
+  plate,
+  type Design,
+} from "../src/editor/geometry.ts";
 
 // Plane-stress finite elements on each panel lattice, coupled by a rigid front
 // cover and a rigid wall plate. Both end bands are treated as clamped. The
@@ -7,7 +14,29 @@ export const material = { E: 2000, nu: 0.35 }; // PLA, derated (MPa)
 export type Section = { R: number; thickness: number; start: number };
 type Vec = number[];
 
-function panelModel(p: Design["panels"][number], height: number, s: Section) {
+// The cuts are finer than this model needs. Merge each block of fine x fine cells
+// and scale its stiffness by the share of it that is solid.
+const cols = fineCols / fine;
+function coarse(p: Design["panels"][number]) {
+  const inner = p.cells.length / fineCols - 2;
+  const cells = new Float64Array(cols * (inner / fine + 2)).fill(1);
+  for (let y = 0; y < inner / fine; y++)
+    for (let x = 0; x < cols; x++) {
+      let solid = 0;
+      for (let v = 0; v < fine; v++)
+        for (let u = 0; u < fine; u++)
+          solid += p.cells[(1 + y * fine + v) * fineCols + x * fine + u];
+      cells[(y + 1) * cols + x] = solid / fine ** 2;
+    }
+  return { cells, stops: p.stops.filter((_, i) => i % fine === 0) };
+}
+
+function panelModel(
+  side: Design["panels"][number],
+  height: number,
+  s: Section,
+) {
+  const p = coarse(side);
   const { E, nu } = material;
   const rows = p.cells.length / cols;
   const w = cols + 1,
@@ -32,7 +61,8 @@ function panelModel(p: Design["panels"][number], height: number, s: Section) {
   const elements: { nodes: number[][]; ke: Float64Array; Bs: Vec[][] }[] = [];
   for (let y = first; y < last; y++)
     for (let x = 0; x < cols; x++) {
-      if (!p.cells[y * cols + x]) continue;
+      const share = p.cells[y * cols + x];
+      if (!share) continue;
       const nodes = [
         [x, y],
         [x + 1, y],
@@ -75,6 +105,7 @@ function panelModel(p: Design["panels"][number], height: number, s: Section) {
           for (let i = 0; i < 8; i++)
             for (let j = 0; j < 8; j++)
               ke[8 * i + j] +=
+                share *
                 s.thickness *
                 det *
                 (c * (B[0][i] * B[0][j] + B[1][i] * B[1][j]) +

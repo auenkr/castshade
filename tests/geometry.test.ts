@@ -12,6 +12,7 @@ import {
   lid,
   cols,
   connect,
+  makePrintable,
   N,
 } from "../src/editor/geometry.ts";
 import { ledSpec } from "../src/editor/led.ts";
@@ -47,6 +48,27 @@ test("join diagonal contacts and both end bands without wrapping across edges", 
     ])
       if (cells[j]) seen.add(j);
   assert.equal(seen.size, cells.filter(Boolean).length);
+});
+test("cuts stay printable on the fine grid", () => {
+  const cells = new Uint8Array(cols * 60);
+  cells.fill(1, 0, cols);
+  cells.fill(1, -cols);
+  const block = (x: number, y: number, w: number, h: number, value = 1) => {
+    for (let v = y; v < y + h; v++)
+      cells.fill(value, v * cols + x, v * cols + x + w);
+  };
+  block(50, 0, 1, 60); // a line thinner than a nozzle
+  block(100, 0, 40, 60);
+  block(120, 10, 1, 30, 0); // a slit too narrow to print
+  block(130, 10, 2, 30, 0); // the narrowest slit that stays
+  block(200, 30, 1, 1); // a loose speck
+  makePrintable(cells);
+  const row = (x: number, w: number) =>
+    Array.from(cells.subarray(30 * cols + x, 30 * cols + x + w)).join("");
+  assert.equal(row(47, 7), "0011100");
+  assert.equal(row(118, 5), "11111");
+  assert.equal(row(128, 6), "110011");
+  assert.equal(row(198, 5), "00000");
 });
 // Asymmetric marks distinguish a mirror or a rotated panel from the correct view.
 const art = white.slice();

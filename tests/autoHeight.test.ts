@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { rankDesigns } from "../src/editor/autoHeight.ts";
 import { N } from "../src/editor/geometry.ts";
 
-test("automatic LED position adapts to artwork and rejects a blank mask", () => {
+test("automatic LED position ranks every distance, matches closely and rejects a blank mask", () => {
   const pixels = new Uint8ClampedArray(N * N * 4).fill(255);
   assert.throws(() => rankDesigns(pixels, 128, false, 750), /No contrast/);
   function circle(radius: number) {
@@ -21,7 +21,9 @@ test("automatic LED position adapts to artwork and rejects a blank mask", () => 
         ({ score }) => Number.isFinite(score) && score <= ranked[0].score,
       ),
     );
-    return ranked[0].box.height;
+    return ranked[0].score;
   }
-  assert.notEqual(circle(144), circle(235));
+  // A coarser cut grid scores 0.936 and 0.975 here.
+  assert.ok(circle(235) > 0.94);
+  assert.ok(circle(330) > 0.98);
 });
