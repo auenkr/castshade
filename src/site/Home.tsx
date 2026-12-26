@@ -205,9 +205,8 @@ export function Home() {
         <div>
           <ul>
             <li>
-              Use matte black filament. Light that bounces inside a white box
-              washes out the shadow. Only a front picture and the wall plate
-              behind it need some white.
+              Print all six parts in matte black. The front picture glows
+              through cutouts, so it needs no second filament or paper.
             </li>
             <li>Use a 0.4 mm nozzle, 0.08 mm layers and solid fill.</li>
             <li>Print the wall plate and one side first to test the fit.</li>

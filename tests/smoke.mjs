@@ -82,7 +82,8 @@ try {
     await p.locator(".source b").innerText(),
     "Loki, god of mischief",
   );
-  await save("Loki");
+  await p.locator(".cover img.glow").waitFor();
+  const loki = await save("Loki");
   await saveProjection("Loki");
   await p.goto(editor);
   await verified.waitFor();
@@ -127,6 +128,7 @@ try {
   assert.equal(await p.locator(".cover .glow").count(), 0);
   assert.ok((await centerOf("Zoro-plain"))[1] < 90);
   const plainFront = await save("plain-front");
+  assert.notDeepEqual(loki["Front cover.stl"], plainFront["Front cover.stl"]);
   await frontPicture.click();
   await p.screenshot({ path: join(dir, "sample.png") });
   await p.context().setOffline(true);

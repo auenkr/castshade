@@ -36,6 +36,7 @@ test("catalog entries are complete and were checked in the editor", () => {
       art,
       `/catalog/${id}.webp`,
       `/catalog/${id}-small.webp`,
+      `/catalog/${id}-front.webp`,
     ])
       assert.ok(existsSync("public" + file), file);
     assert.ok(results[id]?.match >= 80, id);

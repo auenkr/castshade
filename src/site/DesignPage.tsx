@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { creditURL, designs, lights, type Design } from "../catalog";
 import { facts } from "../facts";
+import { frontCredits } from "./frontCredits";
 import { results } from "./results";
 import { Grid, Shadow } from "./Shadow";
 import { Page } from "./Page";
@@ -8,6 +10,8 @@ import { Page } from "./Page";
 export function DesignPage({ design }: { design: Design }) {
   const [light, color] = lights[design.light];
   const result = results[design.id];
+  const frontCredit = design.front && frontCredits[design.front];
+  const [closeup, setCloseup] = useState(false);
   const index = designs.indexOf(design);
   const others = [...designs.slice(index + 1), ...designs.slice(0, index)].sort(
     (a, b) => +(b.group === design.group) - +(a.group === design.group),
@@ -76,16 +80,44 @@ export function DesignPage({ design }: { design: Design }) {
           </p>
           {design.credit && (
             <p className="note">
-              Drawing:{" "}
+              Shadow:{" "}
               <a href={creditURL(design.credit.page)}>{design.credit.title}</a>{" "}
               by {design.credit.author} on Openclipart, released under CC0 1.0.
+              {frontCredit && (
+                <>
+                  {" "}
+                  <a href={creditURL(frontCredit)}>Front artwork</a> adapted
+                  from Openclipart (CC0).
+                </>
+              )}
             </p>
           )}
         </div>
         <div className="lamp">
-          <div className="wallLight">
-            <Shadow design={design} eager />
-          </div>
+          {closeup && design.front ? (
+            <div className="frontDetail">
+              <img
+                width={800}
+                height={800}
+                src={`/catalog/${design.id}-front.webp`}
+                alt={`${design.name} illuminated front cover`}
+              />
+            </div>
+          ) : (
+            <div className="wallLight">
+              <Shadow design={design} eager />
+            </div>
+          )}
+          {design.front && (
+            <div className="filters" role="group" aria-label="Lamp view">
+              <button aria-pressed={!closeup} onClick={() => setCloseup(false)}>
+                Wall shadow
+              </button>
+              <button aria-pressed={closeup} onClick={() => setCloseup(true)}>
+                Front close-up
+              </button>
+            </div>
+          )}
         </div>
       </div>
       <section className="wide">

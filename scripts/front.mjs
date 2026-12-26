@@ -122,7 +122,11 @@ const largerThan = (c, area) =>
 const square = rect(-half, -half, half, half);
 // Drop specks, widen lines that a 0.4 mm nozzle would close, and drop slivers
 // of plastic and light.
-let open = grow(largerThan(trace(ink), 0.35), 0.12);
+const traced = trace(ink);
+let open = grow(
+  largerThan(process.env.SUPPORT ? traced.simplify(0.07) : traced, 0.35),
+  0.12,
+);
 open = square.subtract(grow(grow(square.subtract(open), -bar / 2), bar / 2));
 open = grow(grow(open, -gap / 2), gap / 2).intersect(square);
 const holds = HOLD.split(" ")
@@ -141,6 +145,21 @@ open = largerThan(
 // Everything solid must hang together. Fill in the shortest bridges from each
 // loose piece to the rest, or leave it out if it is tiny.
 const frame = rect(-half - 1, -half - 1, half + 1, half + 1);
+if (process.env.SUPPORT) {
+  const span = Math.SQRT2 * half + 1;
+  const rib = rect(-span, -1.3, span, 1.3);
+  open = open.simplify(0.025);
+  const choices = Array.from({ length: 36 }, (_, angle) =>
+    rib.rotate(angle * 5),
+  );
+  const scored = choices.map((shape) => ({
+    shape,
+    cost: open.intersect(shape).area(),
+  }));
+  open = open.subtract(
+    scored.sort((left, right) => left.cost - right.cost)[0].shape,
+  );
+}
 const outline = (c) =>
   c.toPolygons().flatMap((loop) =>
     loop.flatMap(([x, y], i) => {
@@ -158,10 +177,12 @@ for (;;) {
     .decompose()
     .sort((a, b) => b.area() - a.area());
   if (!loose.length) break;
-  const rest = outline(main);
+  const rest = outline(main).sort((left, right) => left[0] - right[0]);
+  const bridges = [],
+    specks = [];
   for (const piece of loose) {
     if (piece.area() < 0.8) {
-      open = open.add(piece.offset(0.02, "Miter"));
+      specks.push(piece.offset(0.02, "Miter"));
       continue;
     }
     const { min, max } = piece.bounds(),
@@ -177,21 +198,40 @@ for (;;) {
           ];
     for (const group of groups) {
       let best = [Infinity];
-      for (const [x, y] of group)
-        for (const [u, v] of rest) {
+      for (const [x, y] of group) {
+        const radius = Math.sqrt(best[0]);
+        let start = 0,
+          end = rest.length;
+        while (start < end) {
+          const middle = (start + end) >>> 1;
+          if (rest[middle][0] < x - radius) start = middle + 1;
+          else end = middle;
+        }
+        for (let point = start; point < rest.length; point++) {
+          const [u, v] = rest[point];
+          if (u > x + radius) break;
           const d = (u - x) ** 2 + (v - y) ** 2;
           if (d < best[0]) best = [d, x, y, u, v];
         }
+      }
       const [d, x, y, u, v] = best;
-      open = open.subtract(
+      bridges.push(
         rect(-0.6, -front.bridge / 2, Math.sqrt(d) + 0.6, front.bridge / 2)
           .rotate((Math.atan2(v - y, u - x) * 180) / Math.PI)
           .translate([x, y]),
       );
     }
   }
+  if (specks.length) open = open.add(CrossSection.union(specks));
+  if (bridges.length) open = open.subtract(CrossSection.union(bridges));
 }
 open = largerThan(open, 0.6).simplify(0.03);
+if (process.env.SUPPORT) {
+  const snap = (value) => Math.round(value / front.unit) * front.unit;
+  open = new CrossSection(
+    open.toPolygons().map((loop) => loop.map((point) => point.map(snap))),
+  ).simplify(0.004);
+}
 const loops = open.toPolygons();
 // The solid area that hangs on to the LED post by necks of at least this width.
 for (const neck of [1, 2, 3]) {

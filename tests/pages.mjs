@@ -71,6 +71,10 @@ try {
   );
   await p.getByRole("link", { name: "Buddha in a lotus" }).click();
   await p.getByText("Open in the editor").waitFor();
+  await p.getByRole("button", { name: "Front close-up" }).click();
+  await p.locator(".frontDetail img").evaluate((image) => image.decode());
+  await p.getByRole("button", { name: "Wall shadow" }).click();
+  await p.locator(".wallLight img").waitFor();
   assert.equal(
     await p.locator('link[rel="canonical"]').getAttribute("href"),
     site + "/catalog/buddha",
@@ -78,6 +82,7 @@ try {
   await p.getByText("Open in the editor").click();
   await p.getByText("Mesh verified").waitFor();
   assert.equal(await p.locator(".source b").innerText(), "Buddha in a lotus");
+  await p.locator(".cover img.glow").waitFor();
   assert.equal(await p.locator(".swatches input").inputValue(), "#ffcf8a");
   await p.goBack();
   await p.getByRole("heading", { name: "Buddha in a lotus" }).waitFor();

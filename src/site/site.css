@@ -146,6 +146,19 @@
   width: 100%;
   height: auto;
 }
+.site .lamp .filters {
+  justify-content: center;
+}
+.site .frontDetail {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+}
+.site .frontDetail img {
+  width: 78%;
+  border-radius: 3%;
+  box-shadow: 0 12px 32px #0006;
+}
 @keyframes switch-on {
   0% {
     filter: brightness(0.35);

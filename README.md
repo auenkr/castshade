@@ -53,7 +53,9 @@ The run between the rings crosses the light. The wires sit one behind the other 
 
 ## Front picture
 
-A catalog design can have a picture on the front of the box, such as the wanted poster of the default design. The whole box is still printed in black. The dark parts of the picture are openings that let the light out, and the rest is solid plastic that blocks it. The picture is in one tone, the color of the LED. **Front picture** switches it off. Images that you add get a plain front.
+Every catalog design has its own front: a wanted poster for the swordsman, a horned profile for Loki, a treasure map for the pirate and more. The whole box is still printed in black. The openings show the color of the LED. Turn **Front picture** off to preview and export a plain cover. Images that you add get a plain front.
+
+Loki uses a crop of the supplied silhouette. The other new fronts adapt Openclipart drawings linked on each design page. The prepared cutout masks live in `scripts/front-art`. To rebuild one, run `SUPPORT=1 LINE=1 LEVEL=.5 node scripts/front.mjs loki scripts/front-art/loki.png`, replacing both instances of `loki` with its design ID. With `SUPPORT=1`, the generator tries 36 angles for a 2.6 mm strip of solid plastic across the LED mount and chooses the one that covers the least artwork. `node --test tests/catalogFronts.test.ts` checks the stored meshes and their preview outlines.
 
 There is no second light and nothing to add behind the openings. The LED faces the wall plate, and the openings show the lit inside of that plate. Black plastic returns only about 5% of the light, so the picture is much dimmer than the wall. It suits a dark room and is best seen from straight ahead. From the side, parts of it go dark. Black caps, printed as part of the plate, cover the two screw slots, so the lit wall does not show through them. The finest lines close up when seen far from the side, because the face is 2 mm thick.
 

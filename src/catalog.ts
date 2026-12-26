@@ -37,7 +37,7 @@ export type Design = {
 };
 const crop = (x: number, y: number, size: number): Crop => ({ x, y, size });
 function clip(
-  id: string,
+  id: Exclude<Front, "loki" | "wanted">,
   name: string,
   group: Design["group"],
   light: Design["light"],
@@ -56,6 +56,7 @@ function clip(
     about,
     why,
     art: `/art/${id}.png`,
+    front: id,
     threshold: 60,
     crop: at,
     diameter: 75,
@@ -218,6 +219,7 @@ export const designs: Design[] = [
       "Loki stands in profile with his horned helmet, long cape and scepter. The lamp hides inside his chest, so the figure looks unbroken.",
     why: "Green is Loki's color, and the light behind him makes him look larger than life.",
     art: "/art/loki.png",
+    front: "loki",
     threshold: 50,
     crop: crop(0, 0, 100),
     diameter: 90,

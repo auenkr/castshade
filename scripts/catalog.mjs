@@ -35,6 +35,25 @@ async function work() {
   for (let design; (design = queue.shift());) {
     await page.goto(base + "editor?design=" + design.id);
     await page.getByText("Mesh verified").waitFor({ timeout: 90000 });
+    if (design.front) {
+      const closeup = await page
+        .locator(".cover img.glow")
+        .evaluate(async (image) => {
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 800;
+          const context = canvas.getContext("2d");
+          const surface = context.createLinearGradient(0, 0, 800, 800);
+          surface.addColorStop(0, "#312e31");
+          surface.addColorStop(1, "#262326");
+          context.fillStyle = surface;
+          context.fillRect(0, 0, 800, 800);
+          context.imageSmoothingQuality = "high";
+          context.drawImage(image, 60, 60, 680, 680);
+          return canvas.toDataURL("image/webp", 0.94).split(",")[1];
+        });
+      await save(page, { "-front": closeup }, "catalog/" + design.id);
+    }
     if (await page.locator(".rejected").count())
       throw Error(design.id + " was rejected");
     const text = await page.locator("body").innerText();
