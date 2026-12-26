@@ -32,6 +32,7 @@ try {
   }
   // The home page must describe the lamp without JavaScript.
   assert.match(await text("/"), /What is a shadow lamp\?/);
+  assert.match(await text("/editor"), /class="beamLoader"/);
   for (const link of links) {
     const response = await fetch(base + link);
     assert.equal(response.status, 200, link);

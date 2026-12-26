@@ -349,7 +349,8 @@ export function CropDialog({
               />
             </div>
             {busy && (
-              <div role="status" className="draftInfo bottom-1">
+              <div role="status" className="draftInfo beamStatus bottom-1">
+                <i className="beamLoader" aria-hidden="true" />
                 {art ? "Checking the box…" : "Analyzing image…"}
               </div>
             )}

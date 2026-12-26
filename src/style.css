@@ -152,6 +152,89 @@ svg.lucide {
 .status span {
   color: #adadb4;
 }
+.editorBoot,
+.lampLoading {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  text-align: center;
+  color: #cac7ce;
+}
+.editorBoot {
+  min-height: 100dvh;
+  background: #191719;
+}
+.editorBoot h1 {
+  color: #fff;
+  font:
+    650 26px "Bricolage Grotesque Variable",
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.lampLoading {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.beamLoader {
+  display: grid;
+  place-items: center;
+  width: 138px;
+  aspect-ratio: 1;
+  color: var(--lamp-color, var(--color-primary));
+  background: radial-gradient(circle, currentColor, transparent 67%);
+  border-radius: 50%;
+}
+.beamLoader::before,
+.beamLoader::after {
+  content: "";
+  grid-area: 1 / 1;
+  aspect-ratio: 1;
+}
+.beamLoader::before {
+  width: 100%;
+  background: repeating-conic-gradient(
+    currentColor 0 8deg,
+    transparent 9deg 30deg
+  );
+  mask-image: radial-gradient(circle, #000 15%, transparent 70%);
+  animation: castRays 4s linear infinite;
+}
+.beamLoader::after {
+  z-index: 1;
+  width: 23%;
+  border-radius: 10%;
+  background: #211f23;
+  box-shadow:
+    0 0 12px currentColor,
+    inset 0 0 0 1px #ffffff38;
+}
+.beamStatus {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.beamStatus .beamLoader {
+  flex: none;
+  width: 30px;
+}
+.beamStatus .beamLoader::after {
+  box-shadow: 0 0 3px currentColor;
+}
+@keyframes castRays {
+  50% {
+    transform: rotate(90deg) scale(0.74);
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beamLoader::before {
+    animation: none;
+  }
+}
 :where(.app) article {
   position: relative;
   overflow: hidden;

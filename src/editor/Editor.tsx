@@ -441,6 +441,7 @@ export function Editor({ design }: { design: Design }) {
   return (
     <div
       className="app"
+      style={{ "--lamp-color": led } as CSSProperties}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -709,12 +710,14 @@ export function Editor({ design }: { design: Design }) {
           {model && gpu && (
             <p className="notice">Enable WebGL to inspect the mesh.</p>
           )}
-          {(result || estimating) && checking && (
-            <div className="validationNote">
-              {!model && "Preview · "}
-              {stage}
-            </div>
-          )}
+          {(result || (estimating && !model)) &&
+            (checking || waiting) &&
+            !error && (
+              <div className="validationNote beamStatus" role="status">
+                <i className="beamLoader" aria-hidden="true" />
+                {checking ? stage : "Fitting front cover…"}
+              </div>
+            )}
           {result && error && (
             <div className="validationNote rejected" role="alert">
               <span>{error} Kept the last valid design.</span>
@@ -724,7 +727,8 @@ export function Editor({ design }: { design: Design }) {
             </div>
           )}
           {!result && (!estimating || model) && (
-            <p role="status" className="notice">
+            <p role="status" className={error ? "notice" : "lampLoading"}>
+              {!error && <i className="beamLoader" aria-hidden="true" />}
               {error || stage}
             </p>
           )}

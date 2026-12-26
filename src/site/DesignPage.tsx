@@ -80,9 +80,13 @@ export function DesignPage({ design }: { design: Design }) {
           </p>
           {design.front === "pirate" && (
             <p className="note">
-              Portrait and silhouette adapted from the{" "}
+              Portrait adapted from the{" "}
               <a href="https://one-piece.com/character/luffy/">
                 official One Piece character artwork
+              </a>
+              , silhouette from the{" "}
+              <a href="https://one-piece.com/news/64255/">
+                Gear 5 cover artwork
               </a>
               . © Eiichiro Oda / Shueisha, Toei Animation.
             </p>

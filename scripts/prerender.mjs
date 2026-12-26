@@ -7,7 +7,7 @@ const template = readFileSync("dist/index.html", "utf8");
 const escape = (text) =>
   text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const editor = `<noscript>The Castshade editor needs JavaScript.</noscript>
-<div class="p-8"><h1>Shadow lamp editor</h1><p>Loading the editor…</p></div>`;
+<div class="editorBoot"><i class="beamLoader" aria-hidden="true"></i><h1>Shadow lamp editor</h1><p role="status">Preparing the workspace…</p></div>`;
 
 function head(page) {
   const meta = (key, name, content) =>

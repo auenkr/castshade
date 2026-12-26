@@ -226,16 +226,16 @@ export const designs: Design[] = [
   },
   {
     id: "pirate",
-    name: "Straw Hat Luffy",
+    name: "Luffy Gear 5",
     group: "Stories and film",
     light: "blue",
-    crop: crop(-0.025, 0.015, 88),
+    crop: crop(-0.02, -0.015, 80),
     diameter: 90,
     threshold: 60,
-    art: "/art/pirate.png",
+    art: "/art/gear-five.svg",
     front: "pirate",
     about:
-      "Luffy’s portrait lights up on the cover. On the wall he stands with his hands clasped, his straw hat high above the box.",
+      "Straw Hat Luffy grins on the cover. His Gear 5 shadow leaps across the wall, one fist raised above the curls of smoke.",
     why: "Blue light looks like a night at sea.",
   },
   clip(
