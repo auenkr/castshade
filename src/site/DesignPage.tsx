@@ -83,6 +83,8 @@ export function DesignPage({ design }: { design: Design }) {
               Shadow:{" "}
               <a href={creditURL(design.credit.page)}>{design.credit.title}</a>{" "}
               by {design.credit.author} on Openclipart, released under CC0 1.0.
+              {design.front === "pirate" &&
+                " The Luffy portrait is fan art, not part of the CC0 drawing."}
               {frontCredit && (
                 <>
                   {" "}

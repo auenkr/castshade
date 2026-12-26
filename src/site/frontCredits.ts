@@ -12,7 +12,6 @@ export const frontCredits: Partial<Record<Front, number>> = {
   krishna: 22085,
   buddha: 339325,
   om: 349898,
-  pirate: 120607,
   "cheshire-cat": 1891,
   witch: 324458,
   reaper: 333687,

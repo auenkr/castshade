@@ -226,11 +226,11 @@ export const designs: Design[] = [
   },
   clip(
     "pirate",
-    "Jolly Roger",
+    "Straw Hat Luffy",
     "Stories and film",
     "blue",
     crop(0, 0, 86),
-    "The skull and crossed swords linked to the pirate Calico Jack. The skull stays above the lamp and the swords cross below it.",
+    "Luffy grins beneath his straw hat on the glowing front cover. The Jolly Roger casts a skull and crossed swords on the wall.",
     "Blue light looks like a night at sea.",
     "Calico Jack pirate logo",
     "Clue",
