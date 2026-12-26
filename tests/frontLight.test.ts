@@ -95,8 +95,8 @@ test("the wires fit behind the picture", () => {
     );
 });
 test("the guide needs no paper and no other filament for a picture", () => {
-  const plain = guide(90, 730, "left"),
-    picture = guide(90, 730, "left", true);
+  const plain = guide(90, 730, "left", "#00ff1e"),
+    picture = guide(90, 730, "left", "#00ff1e", true);
   assert.match(picture, /Print everything in black/);
   for (const text of [plain, picture]) {
     assert.match(text, /Six printed parts/);
@@ -162,7 +162,7 @@ test("the picture glows as shown and the shadow stays dark", (t) => {
     return sum;
   }
   // Look straight in through the openings, ring by ring.
-  const seen = { plate: 0, slot: 0 };
+  const seen = { plate: 0, wall: 0 };
   for (let k = 1; k < 8; k++) {
     let sum = 0,
       n = 0;
@@ -175,11 +175,12 @@ test("the picture glows as shown and the shadow stays dark", (t) => {
       const top = depth - front.face - 0.06;
       const hit = trace(x, y, top, 0, 0, -1, top, false);
       if (hit.triangle < 0) {
-        seen.slot++; // the wall behind a screw slot
+        seen.wall++;
         continue;
       }
       const z = top - hit.t;
-      if (Math.abs(z - plate) > 0.01) continue; // a wire
+      // The caps over the screw slots are black too. The rest are wires.
+      if (Math.abs(z - plate) > 0.01) continue;
       seen.plate++;
       n++;
       const o = [x, y, z + 1e-4];
@@ -197,8 +198,8 @@ test("the picture glows as shown and the shadow stays dark", (t) => {
     );
     assert.ok(Math.abs(lux / shown - 1) < 0.15);
   }
-  t.diagnostic(`${seen.plate} on the plate, ${seen.slot} through the slots`);
-  assert.ok(seen.slot > 0 && seen.slot < 0.1 * seen.plate);
+  // The lit wall never shows through the picture.
+  assert.equal(seen.wall, 0);
   for (const radius of [100, 150, 200, 280, 350]) {
     let sum = 0;
     for (let i = 0; i < 25000; i++) {

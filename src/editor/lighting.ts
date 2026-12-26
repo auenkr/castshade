@@ -74,10 +74,18 @@ export function penumbra(
 export const exposure = (lux: number) => Math.sqrt(1 - Math.exp(-0.17 * lux));
 // Brightness of the unshaded wall. The simulated rim of the box already softens
 // the circle, so only the last 3% fades out to meet the wall color.
-export function lightLevel(t: number, height: number, diameter: number) {
+export function lightLevel(
+  t: number,
+  height: number,
+  diameter: number,
+  curve?: readonly number[],
+) {
   const edge = Math.min(1, Math.max(0, (1 - t) / 0.03));
   return (
-    exposure(wallLux((t * diameter) / 2, height)) * edge * edge * (3 - 2 * edge)
+    exposure(wallLux((t * diameter) / 2, height, curve)) *
+    edge *
+    edge *
+    (3 - 2 * edge)
   );
 }
 // Turn the blocked share of the lamp into the opacity of the shadow. Light adds

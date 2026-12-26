@@ -1,7 +1,8 @@
 import type { Crop } from "./editor/crop";
 import type { Front } from "./editor/fronts";
 
-// The light colors used by the catalog. A real lamp needs an LED of that color.
+// The light colors used by the catalog, by the name of the LED. tests/seo.test.ts
+// compares them with src/editor/led.ts.
 export const lights = {
   green: ["Green", "#00ff1e"],
   warm: ["Warm white", "#ffcf8a"],

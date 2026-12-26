@@ -151,7 +151,10 @@ export function Home() {
               </tr>
               <tr>
                 <th scope="row">LED</th>
-                <td>One white {facts.led} at 20 mA</td>
+                <td>
+                  One 1.6 × 0.8 mm LED in the color you pick, such as the green{" "}
+                  {facts.led}, at 20 mA
+                </td>
               </tr>
               <tr>
                 <th scope="row">Wires</th>

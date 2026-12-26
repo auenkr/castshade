@@ -47,7 +47,7 @@ import {
 } from "./analysis";
 import { projectionIssue } from "./validation";
 import { HD, excludedWidth } from "./simulator";
-import { colors, gradient, exportPNG, tint } from "./projection";
+import { gradient, exportPNG, tint } from "./projection";
 import { fronts } from "./fronts";
 import { readCover, type Cover } from "./front";
 import {
@@ -70,7 +70,7 @@ import {
 } from "./crop";
 import Generator from "./generate.worker.ts?worker&inline";
 import type { Response as GenerationResponse } from "./generate.worker";
-import type { Corner } from "./led";
+import { ledFor, leds, type Corner } from "./led";
 import {
   unpack,
   parts,
@@ -432,8 +432,10 @@ export function Editor({ design }: { design: Design }) {
     shownHeight,
     shownDiameter * 10,
     corner,
+    led,
     !!picture,
   );
+  const fitted = ledFor(led);
   // Export must never leave out a front picture that is still loading.
   const waiting = hasFront && showFront && !cover;
   return (
@@ -570,10 +572,10 @@ export function Editor({ design }: { design: Design }) {
             </h2>
             <div className="space-y-3">
               <div className="row">
-                Preview color <output>{led.toUpperCase()}</output>
+                Light color <output>{led.toUpperCase()}</output>
               </div>
               <div className="swatches">
-                {colors.map(([name, value]) => (
+                {leds.map(({ name, color: value }) => (
                   <button
                     key={name}
                     title={name}
@@ -594,9 +596,14 @@ export function Editor({ design }: { design: Design }) {
               </div>
             </div>
             <p className="settingHelp">
-              Kingbright APT1608QWF/D · White · 160°
+              {led !== fitted.color && "Closest real LED: "}
+              {fitted.name}
+              {fitted.part &&
+                `, ${fitted.part}, ${fitted.mcd} mcd, ${fitted.angle}°`}
               <br />
-              Other colors are simulated.
+              {fitted.part
+                ? "The guide and ZIP list this LED."
+                : `The guide lists the size to look for${fitted.sold ? `. Shops call it ${fitted.sold}` : ""}.`}
             </p>
             {hasFront && (
               <div className="row">
@@ -849,8 +856,9 @@ export function Editor({ design }: { design: Design }) {
         <p>
           The light passes through the four sides onto the wall that holds the
           box, and the front cover hides the center. The preview uses the beam
-          curve of the Kingbright LED at 20 mA and estimates the soft edges from
-          the size of its lens. Your LED, wall and room will change the result.
+          curve of the LED for your color and estimates the soft edges from the
+          size of its lens. Every color is shown equally bright, but real LEDs
+          differ. Your LED, wall and room will change the result.
         </p>
         <p>
           Shadow overlap compares your picture with the shadow of a perfect

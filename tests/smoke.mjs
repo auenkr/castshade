@@ -158,7 +158,7 @@ try {
   assert.deepEqual(original["Top.stl"], plainFront["Top.stl"]);
   assert.deepEqual(original["Wall plate.stl"], plainFront["Wall plate.stl"]);
   const instructions = new TextDecoder().decode(original["Assembly.txt"]);
-  assert.match(instructions, /Kingbright APT1608QWF\/D/);
+  assert.match(instructions, /Kingbright APT1608ZGC LED \(green\)/);
   assert.match(instructions, /Print everything in black/);
   assert.match(
     new TextDecoder().decode(plainFront["Assembly.txt"]),
@@ -171,6 +171,13 @@ try {
   const diameter = p.locator(
     'aside [aria-label="Projection diameter"] [role=slider]',
   );
+  await p.getByRole("button", { name: "Red LED" }).click();
+  const red = await save("red");
+  assert.match(
+    new TextDecoder().decode(red["Assembly.txt"]),
+    /Kingbright APT1608SURCK LED \(red\)/,
+  );
+  assert.deepEqual(red["Front cover.stl"], original["Front cover.stl"]);
   await p.getByRole("button", { name: "Rose LED" }).click();
   await saveProjection("Rose");
   await p.getByRole("button", { name: "White LED", exact: true }).click();
@@ -237,6 +244,7 @@ try {
   );
   await p.getByLabel("Custom LED color").fill("#4bff96");
   assert.equal(await p.locator(".swatches input").inputValue(), "#4bff96");
+  await p.getByText("Closest real LED: Aqua").waitFor();
   const png = p.waitForEvent("download");
   await p.getByText("4K PNG").click();
   const photo = await readFile(await (await png).path());

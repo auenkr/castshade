@@ -83,6 +83,18 @@ export async function frameSolids() {
       ]),
     ]),
   );
+  // The path of a screw head, widened by `wall`, over each slot.
+  const caps = (wall: number, height: number, z: number) =>
+    union(
+      [-mountSpacing / 2, mountSpacing / 2].map((x) => {
+        const r = mount.entry / 2 + wall;
+        return union([
+          rod(r, height, x, 0, z),
+          rod(r, height, x, -mount.travel, z),
+          box(2 * r, mount.travel, height, [x - r, -mount.travel, z]),
+        ]);
+      }),
+    );
   // Wires drop through a hole in either bottom corner of the rings and leave
   // sideways through a groove in the back of the wall plate.
   const w = ledSpec.channelWidth,
@@ -101,6 +113,8 @@ export async function frameSolids() {
     );
   const wall = slab
     .add(rim())
+    .add(caps(mount.cap.wall, mount.cap.room + mount.cap.wall + 1, plate - 1))
+    .subtract(caps(0, mount.cap.room, plate))
     .subtract(union(slots))
     .subtract(
       corners([

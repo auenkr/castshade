@@ -10,7 +10,7 @@ export const questions: [string, string][] = [
   ],
   [
     "Can the light be a different color?",
-    "Yes, with an LED of that color. The parts list names a white LED, so a lamp built from it glows white. For green, red or blue, use a colored LED in the same 1.6 × 0.8 mm package with a driver that suits it. The color you pick in the editor changes only the preview.",
+    "Yes. Pick a color in the editor, and the parts list names an LED for it. White, amber, red, blue and green use parts whose datasheets we checked. For warm white, rose, violet and aqua the list gives the size to look for. The printed parts are the same for every color.",
   ],
   [
     "Can I use a normal light bulb?",

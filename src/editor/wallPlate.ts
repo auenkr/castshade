@@ -1,7 +1,14 @@
 import { mountSpacing, outer } from "./geometry.ts";
 import { wire } from "./led.ts";
 
-export const mount = { entry: 9.6, slot: 4.6, travel: 10 } as const;
+// A cap over each screw slot stops the lit wall from showing through a front
+// picture. The screw head slides in the room below it.
+export const mount = {
+  entry: 9.6,
+  slot: 4.6,
+  travel: 10,
+  cap: { room: 4.6, wall: 1 },
+} as const;
 
 export function mountingTemplate() {
   const centers = [-mountSpacing / 2, mountSpacing / 2];

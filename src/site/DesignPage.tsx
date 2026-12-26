@@ -71,9 +71,8 @@ export function DesignPage({ design }: { design: Design }) {
             </tbody>
           </table>
           <p className="note">
-            The parts list uses a white LED. For {light.toLowerCase()} light,
-            use {design.light === "warm" ? "a warm white" : "a colored"} LED in
-            the same 1.6 × 0.8 mm package.
+            The parts list asks for one {light.toLowerCase()} LED, 1.6 × 0.8 mm
+            in size. Pick another color in the editor and the list follows.
           </p>
           {design.credit && (
             <p className="note">

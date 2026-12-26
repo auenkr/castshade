@@ -39,8 +39,10 @@ test("both keyholes admit the head, slide up the shank and capture the head", ()
   function solid(x: number, y: number) {
     return (
       new T.Raycaster(
-        new T.Vector3(x, y, 10),
-        new T.Vector3(0, 0, -1),
+        new T.Vector3(x, y, -1), // from the wall, up to the front of the plate
+        new T.Vector3(0, 0, 1),
+        0,
+        1 + plate - 0.01,
       ).intersectObject(part, false).length > 0
     );
   }
@@ -60,6 +62,33 @@ test("both keyholes admit the head, slide up the shank and capture the head", ()
     }
     assert.ok(solid(x, 2.5));
   }
+});
+test("a black cap covers each screw slot and leaves room for the head", () => {
+  const part = reloaded();
+  const { room, wall } = mount.cap;
+  const from = (x: number, y: number, z: number, way: number) =>
+    new T.Raycaster(
+      new T.Vector3(x, y, z),
+      new T.Vector3(0, 0, way),
+    ).intersectObject(part, false)[0]?.point.z;
+  for (const side of [-1, 1])
+    for (let y = -10; y <= 0; y++)
+      for (let i = 0; i < 24; i++)
+        for (const r of [0, 2, 4.3]) {
+          const a = (i * Math.PI) / 12;
+          const at = [side * 32 + r * Math.cos(a), y + r * Math.sin(a)];
+          // An 8.5 mm head has free room above the plate everywhere on its way,
+          // and nothing can be seen through the cap from the front.
+          const roof = from(at[0], at[1], plate + 0.1, 1);
+          assert.ok(Math.abs(roof - plate - room) < 1e-4);
+          const top = from(at[0], at[1], 20, -1);
+          assert.ok(Math.abs(top - roof - wall) < 1e-4);
+        }
+  // The shadow of the caps stays behind the box at every LED distance.
+  const reach = Math.hypot(32 + 5.8, 10) + 5.8,
+    height = plate + room + wall;
+  for (let h = 60; h <= 90; h += 6)
+    assert.ok((reach * h) / (h - height) < outer);
 });
 test("the registration rim clears the panels and stays inside the existing blocked area", () => {
   const part = reloaded();

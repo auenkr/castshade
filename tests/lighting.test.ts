@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lightLevel, penumbra, spread } from "../src/editor/lighting.ts";
+import { guide } from "../src/editor/model.ts";
 import { stops } from "../src/editor/projection.ts";
 
 test("illumination falls smoothly into wall color across settings and LED colors", () => {
@@ -40,7 +41,7 @@ test("edge transition increases with distance while the geometric mask stays bin
   assert.ok(spread(190, 60) > spread(190, 90));
 });
 
-import { beam, wallLux } from "../src/editor/led.ts";
+import { beam, ledFor, leds, wallLux } from "../src/editor/led.ts";
 test("Kingbright beam and inverse-square wall illuminance at 20 mA", () => {
   assert.equal(beam(0), 1);
   assert.equal(beam(80), 0.5);
@@ -52,4 +53,29 @@ test("Kingbright beam and inverse-square wall illuminance at 20 mA", () => {
     Math.abs(wallLux(100, 100) - (0.25 * 0.872) / Math.SQRT2 / 0.02) < 1e-8,
   );
   assert.ok(spread(200, 90) > spread(200, 90, true));
+});
+test("every color has an LED, and the guide names it", () => {
+  for (const led of leds) {
+    assert.equal(ledFor(led.color), led);
+    assert.equal(ledFor(led.color.toUpperCase()), led);
+    // The beam reaches half of its peak at the angle on the datasheet.
+    if (led.angle)
+      assert.ok(Math.abs(beam(led.angle / 2, led.beam) - 0.5) < 0.01);
+    const text = guide(90, 730, "left", led.color);
+    assert.match(text, new RegExp(`light up ${led.name.toLowerCase()}\\.`));
+    if (led.part) assert.ok(text.includes(`One ${led.part} LED`));
+    else assert.match(text, /0603 SMD LED/);
+    assert.doesNotMatch(text, /undefined|NaN|\$\{/);
+  }
+  for (const [custom, name] of [
+    ["#22ff44", "Green"],
+    ["#ff0000", "Red"],
+    ["#ffb000", "Amber"],
+    ["#0000ff", "Blue"],
+    ["#ffffff", "White"],
+    ["#000000", "White"],
+    ["#a040ff", "Violet"],
+    ["#00ffff", "Aqua"],
+  ])
+    assert.equal(ledFor(custom).name, name, custom);
 });

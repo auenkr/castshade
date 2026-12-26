@@ -5,5 +5,5 @@ export const facts = {
   depth: "71.4 to 101.4",
   shadow: "32 to 90",
   hidden: 14,
-  led: "Kingbright APT1608QWF/D",
+  led: "Kingbright APT1608ZGC",
 };

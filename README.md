@@ -28,7 +28,7 @@ The crop preview checks all six printable meshes and simulates their projection 
 
 ## Light and projection settings
 
-**Automatic LED placement** compares distances from 60 to 90 mm in 6 mm steps in a local worker. It excludes distances that put the rim beyond the LED’s ±80° half-intensity angle. It samples rays through each panel pattern, including support bridges, and ranks the results by shadow overlap with a small bonus for sharper outer edges. It uses the highest-ranked design that passes mesh and projection checks. The preview, panel cuts, box depth and exported assembly instructions use that distance. Use the LED position in the assembly instructions for your particular print.
+**Automatic LED placement** compares distances from 60 to 90 mm in 6 mm steps in a local worker. It excludes distances that put the rim more than 80° off the LED’s axis. It samples rays through each panel pattern, including support bridges, and ranks the results by shadow overlap with a small bonus for sharper outer edges. It uses the highest-ranked design that passes mesh and projection checks. The preview, panel cuts, box depth and exported assembly instructions use that distance. Use the LED position in the assembly instructions for your particular print.
 
 **Projection diameter** sets the intended width of the light circle on that same wall. The default 73 cm circle is about 6 times the width of the 120 mm face. The editor supports 32–90 cm subject to projection checks. The preview automatically fits the circle to the screen. At 90 mm the central blocked square is about 13.6 cm across, so it occupies a larger fraction of a smaller projection. Changing these dimensions requires printing the updated parts.
 
@@ -45,7 +45,7 @@ To remove a side, switch off the power and lift the box off the wall. Push a thi
 
 The miters and rings have 0.1 mm clearance. The seated latches stay slightly bent. This pulls each side against the ring and holds its keys against one face of their sockets, with 0.03 mm of room, so the LED keeps its distance from the wall. A small lip inside each corner blocks light from the gap between two sides. The sockets are closed at the back, so the latches do not leak light. One to four dots on the inside of each side give its number.
 
-Print the [wall template](example/Wall-template.svg) at 100% and measure the 20 mm scale before marking the screw centers. Use two level pan-head screws 64 mm apart with 3.5–4 mm shanks, 7–8.5 mm heads and fixings rated for the actual load and wall type. Start with 2.6 mm clearance under each head. Fit both heads through the 9.6 mm openings and lower the box 10 mm into the 4.6 mm slots. Leave clearance above the box and slack in the power cable so the complete assembly can lift off. The plate has no load rating or anti-lift latch.
+Print the [wall template](example/Wall-template.svg) at 100% and measure the 20 mm scale before marking the screw centers. Use two level pan-head screws 64 mm apart with 3.5–4 mm shanks, 7–8.5 mm heads no more than 3.5 mm high and fixings rated for the actual load and wall type. Start with 2.6 mm clearance under each head. Fit both heads through the 9.6 mm openings and lower the box 10 mm into the 4.6 mm slots. Leave clearance above the box and slack in the power cable so the complete assembly can lift off. The plate has no load rating or anti-lift latch.
 
 The LED sits at the center of the front cover on a post that is part of the cover. Two 0.2 mm enamelled wires stay hidden inside the box. They pass through the 5 mm bore of the post, along a 1 × 1.2 mm groove in the cover and through a hole in one bottom corner of the ring. From there they run straight along the inside corner of the box to a matching hole in the wall plate. A groove across the back of the plate lets them out sideways at either edge, flat against the wall. For no visible wire at all, drill into the wall behind this groove, which is marked on the wall template.
 
@@ -55,7 +55,7 @@ The run between the rings crosses the light. The wires sit one behind the other 
 
 A catalog design can have a picture on the front of the box, such as the wanted poster of the default design. The whole box is still printed in black. The dark parts of the picture are openings that let the light out, and the rest is solid plastic that blocks it. The picture is in one tone, the color of the LED. **Front picture** switches it off. Images that you add get a plain front.
 
-There is no second light and nothing to add behind the openings. The LED faces the wall plate, and the openings show the lit inside of that plate. Black plastic returns only about 5% of the light, so the picture is much dimmer than the wall. It suits a dark room and is best seen from straight ahead. From the side, parts of it go dark. Two small spots are brighter, where the wall shows through the screw slots of the plate. The finest lines close up when seen far from the side, because the face is 2 mm thick.
+There is no second light and nothing to add behind the openings. The LED faces the wall plate, and the openings show the lit inside of that plate. Black plastic returns only about 5% of the light, so the picture is much dimmer than the wall. It suits a dark room and is best seen from straight ahead. From the side, parts of it go dark. Black caps, printed as part of the plate, cover the two screw slots, so the lit wall does not show through them. The finest lines close up when seen far from the side, because the face is 2 mm thick.
 
 The front cover is one print, face down, with a 2 mm face and the LED post. The two thin wires cross behind the openings and can show as fine dark lines.
 
@@ -83,7 +83,19 @@ The table treats the ends of each side as rigidly held. In the real joint, a 5 N
 
 In a plane-stress model with E = 2 GPa, each 40 mm latch strip bends 0.45 mm with about 5 N and 1.1% strain. That resists an outward pull of roughly 10 N per latch, assuming a friction coefficient of 0.3. Print settings and material change this a lot. PETG tolerates repeated flexing better than PLA.
 
-Use one white [Kingbright APT1608QWF/D](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608QWF-D.pdf) facing the wall, with the long axis horizontal. The design assumes a separate round PCB, 10 mm in diameter and 1 mm thick, with rear contacts within the bore. The 7.4 mm post, 1 mm board and 0.75 mm package place the front of the lens 9.15 mm from the inside face of the cover, 0.85 mm below the edge of the ring. Glue the board to the post. Check your actual stack including solder and glue before final assembly. Use an external 20 mA constant-current driver and keep mains power outside the box. The LED is rated at a typical 250 mcd at 20 mA. A dark room is essential.
+The LED sets the color of the lamp. The parts list follows the **Light color** chosen in the editor. These Kingbright parts share one 1.6 × 0.8 × 0.75 mm package, so the printed parts are the same for each of them:
+
+| Color | Part                                                                               | Typical brightness at 20 mA | Beam | Typical voltage |
+| ----- | ---------------------------------------------------------------------------------- | --------------------------- | ---- | --------------- |
+| White | [APT1608QWF/D](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608QWF-D.pdf) | 250 mcd                     | 160° | 3.3 V           |
+| Green | [APT1608ZGC](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608ZGC.pdf)     | 600 mcd                     | 130° | 3.3 V           |
+| Blue  | [APT1608QBC/D](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608QBC-D.pdf) | 100 mcd                     | 130° | 3.3 V           |
+| Red   | [APT1608SURCK](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608SURCK.pdf) | 80 mcd                      | 120° | 1.95 V          |
+| Amber | [APT1608SYCK](https://www.kingbrightusa.com/images/catalog/SPEC/APT1608SYCK.pdf)   | 150 mcd                     | 120° | 2 V             |
+
+Warm white, rose, violet and aqua LEDs are sold in this size too, but no datasheet with the same package was found. For these the guide gives the size to look for. A custom color gets the closest LED in the list. The colored parts have a clear lens with the chip 0.25 mm off its middle, so center the chip and not the package.
+
+The LED faces the wall, with the long axis horizontal. The design assumes a separate round PCB, 10 mm in diameter and 1 mm thick, with rear contacts within the bore. The 7.4 mm post, 1 mm board and 0.75 mm package place the front of the lens 9.15 mm from the inside face of the cover, 0.85 mm below the edge of the ring. Glue the board to the post. Check your actual stack including solder and glue before final assembly. Use an external 20 mA constant-current driver and keep mains power outside the box. A dark room is essential, above all for red and blue.
 
 Open the 3D model and choose **See inside** to inspect the post and LED. **Explode** separates the printable parts. Download [the example ZIP](example/Castshade.zip) or export your design. Both include six STLs in mm and assembly instructions. Supply the LED, carrier PCB, insulated leads, low-voltage driver and wall screws separately.
 
@@ -93,21 +105,22 @@ The wall is at z = 0. For an LED at (0, 0, H) and a target point (x, y, 0), let 
 
 Each panel prints outside face down. Mitered corners avoid continuous corner posts. The generator adds the braces, then connects loose pieces and the two end bands with bridges. An inline browser worker builds the meshes and simulates the shadow by projecting the assembled triangles from the LED onto a 4096 × 4096 pixel wall. It includes support bridges and the blocked center. The generator traces panel outlines, smooths them with bounded displacement, rounds the corners and triangulates the faces with constrained Delaunay triangulation. Miter and mounting boundaries stay fixed.
 
-The default white simulation uses the typical 20 mA intensity and the angular pattern on page 3 of the Kingbright datasheet. The beam is approximated as rotationally symmetric. Direct illumination uses inverse-square distance and the cosine of wall incidence. The preview applies the display curve after adding up the light, so soft shadow edges look as bright as they would on the wall. Display exposure and the last 3% of the circle are visual approximations. The softened mask estimates the emitting area from the 1.1 × 0.8 mm lens face and its 0.5 mm depth. The actual luminous distribution, wall reflectance and scattering can differ. Other colors are preview tints only. Use **4K PNG** to save the square preview. See the [rose LED projection](example/Rose-4K.png). Load the [Loki silhouette](public/art/loki.png) with `/editor?design=loki` or open its [4K projection](example/Loki-4K.png) and [print files](example/Loki.zip). Image detail near the outer edge is limited mainly by the size of the LED, then by the narrowest line that a nozzle can print.
+The simulation uses the angular pattern on page 3 of the datasheet for the chosen color. Colors without a datasheet use the common 120° pattern. Every color is shown at the same exposure, as a camera would adapt, so the preview does not show that a red LED is dimmer than a green one. The partly shaded edges use the pattern of the white LED for all colors. The beam is approximated as rotationally symmetric. Direct illumination uses inverse-square distance and the cosine of wall incidence. The preview applies the display curve after adding up the light, so soft shadow edges look as bright as they would on the wall. Display exposure and the last 3% of the circle are visual approximations. The softened mask estimates the emitting area from the 1.1 × 0.8 mm lens face and its 0.5 mm depth. The actual luminous distribution, wall reflectance and scattering can differ. The screen color only approximates the color of the LED. Use **4K PNG** to save the square preview. See the [rose LED projection](example/Rose-4K.png). Load the [Loki silhouette](public/art/loki.png) with `/editor?design=loki` or open its [4K projection](example/Loki-4K.png) and [print files](example/Loki.zip). Image detail near the outer edge is limited mainly by the size of the LED, then by the narrowest line that a nozzle can print.
 
 ## Does the print match the preview?
 
 [tests/lightTrace.ts](tests/lightTrace.ts) checks this without using any of the simulator's code. It assembles the exported STL files, gives the LED its real lens size and traces light rays to the wall. The datasheet shows far more light at low angles than a flat face can give, so the tracer also lets light leave the sides of the lens. The scores below compare where the wall is more than half shaded in the traced result and in the softened preview, outside the hidden center:
 
-| Zoro / Loki example               | Same shadow area |
-| --------------------------------- | ---------------- |
-| As designed                       | 98% / 96%        |
-| LED 0.15 mm too close to the wall | 97% / 96%        |
-| LED 0.15 mm too far from the wall | 97% / 95%        |
-| LED 0.3 mm too far from the wall  | 95% / 92%        |
-| LED 0.3 mm off center             | 97% / 96%        |
+| Zoro / Loki example                  | Same shadow area |
+| ------------------------------------ | ---------------- |
+| As designed                          | 98% / 96%        |
+| LED 0.15 mm too close to the wall    | 97% / 96%        |
+| LED 0.15 mm too far from the wall    | 97% / 95%        |
+| LED 0.3 mm too far from the wall     | 95% / 92%        |
+| LED 0.3 mm off center                | 97% / 96%        |
+| Clear LED, 0.3 mm chip, 0.25 mm deep | 97% / 95%        |
 
-The LED position matters most. The post therefore holds the lens 0.15 mm forward of the calculated light center. The datasheet does not say how much light leaves the sides of the lens, so this offset is inferred, not measured. If all of it left the front face, the scores would be 97% / 96%. The latches hold the cover at a fixed distance, and the assembly guide explains how to check it with a straight edge.
+The LED position matters most. The post therefore holds the lens 0.15 mm forward of the calculated light center. The datasheet does not say how much light leaves the sides of the lens, so this offset is inferred, not measured. The last row stands for the colored LEDs, whose depth in the clear lens is assumed. If all of it left the front face, the scores would be 97% / 96%. The latches hold the cover at a fixed distance, and the assembly guide explains how to check it with a straight edge.
 
 These print checks used an earlier, smaller box with coarser cuts. Rebuilding the sides from 0.1 mm layers and 0.4 mm lines kept 98–99% of the shadow area. Lines printed 0.05 mm too wide kept 95–96%, and 0.2 mm layers 96–97%.
 

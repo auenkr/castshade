@@ -270,9 +270,7 @@ test("compact box fits the projected circle and keeps the post out of the apertu
   assert.ok(Math.abs(size.z - 83.4) < 1e-4);
   assert.ok(Math.abs(size.x / d.diameter - 0.16) < 1e-6);
   const electronics = ledAssembly(d.height, "#fff", "left");
-  const lens = new T.Box3().setFromObject(
-    electronics.getObjectByName(ledSpec.part)!,
-  );
+  const lens = new T.Box3().setFromObject(electronics.getObjectByName("LED")!);
   const board = new T.Box3().setFromObject(
     electronics.getObjectByName("Carrier")!,
   );

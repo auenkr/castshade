@@ -1,7 +1,7 @@
 import { frontCover, wallPlate } from "./frame.ts";
 import type { Cover } from "./front.ts";
 import { mount, mountingTemplate } from "./wallPlate.ts";
-import { ledSpec, stackDepth, wire, type Corner } from "./led.ts";
+import { ledFor, ledSpec, stackDepth, wire, type Corner } from "./led.ts";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -134,8 +134,11 @@ export function guide(
   height: number,
   diameter: number,
   corner: Corner,
+  color: string,
   picture = false,
 ) {
+  const led = ledFor(color);
+  const shade = led.name.toLowerCase();
   const hand = corner === "left" ? "right" : "left";
   const only = (text: string) => (picture ? text : "");
   return numbered(`Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
@@ -144,13 +147,18 @@ export function guide(
 
 - Six printed parts (wall plate, front cover and four sides).
 - 3D printer, 0.4 mm nozzle and matte black filament. Lighter colors let stray light into the shadow. PETG flexes better than PLA for the latches.
-- One ${ledSpec.part} white LED.
-- Separate Ø10 × 1 mm round PCB. Use the manufacturer’s footprint (two 0.8 × 0.8 mm pads with a 0.85 mm gap). Rear contacts inside the Ø5 mm bore.
+${
+  led.part
+    ? `- One ${led.part} LED (${shade}).
+- Separate round PCB, Ø10 × 1 mm, black if possible. Use the manufacturer’s footprint (two 0.8 × 0.8 mm pads with a 0.85 mm gap)${led.clear ? ", moved 0.25 mm so that the chip in the lens is centered" : ""}. Rear contacts inside the Ø5 mm bore.`
+    : `- One ${shade} 0603 SMD LED${led.sold ? `, often sold as ${led.sold}` : ""}. It must be 1.6 × 0.8 mm and about 0.75 mm high, with a flat lens, a beam of 120° or more and a rating of 20 mA. No specific part has been checked for this color.
+- Separate round PCB, Ø10 × 1 mm, black if possible. Use the footprint from the LED’s datasheet. Rear contacts inside the Ø5 mm bore.`
+}
 - Two enamelled copper wires, each 0.2 mm thick (SWG 36 or AWG 32).
-- External regulated 20 mA constant-current LED driver rated for the LED’s forward drop (3.3 V typical, 4 V maximum at 20 mA).
+- External regulated 20 mA constant-current LED driver rated for the LED’s forward drop (${led.volts ? `${led.volts[0]} V typical, ${led.volts[1]} V maximum at 20 mA` : "see its datasheet"}).
 - Soldering tools, solder, glue, tape, straight edge, thin paper for shims and sandpaper.
 - Wall template.svg, ruler, drill and thin flat screwdriver.
-- Two pan-head screws with 3.5–4 mm shanks and 7–8.5 mm heads, plus anchors suited to the wall and load.
+- Two pan-head screws with 3.5–4 mm shanks and 7–8.5 mm heads no more than 3.5 mm high, plus anchors suited to the wall and load.
 
 ## Print and check the fit
 
@@ -162,7 +170,8 @@ The wall plate ${picture ? "fits" : "and front cover fit"} every design. Sides f
 ${only("4. Print everything in black. No other filament is needed.\n")}4. Print the wall plate and one side.
 5. Clear any stringing from the two slits at each end of the side.
 6. Remove sagging strands from the socket roofs in the wall plate. Each side’s four rectangular keys bear the load against these roofs, setting the LED distance.
-7. Press one end straight into the wall plate until it clicks. Each end has a springy latch.
+7. Look through the round holes in the back of the wall plate and clear sagging strands from the roofs of the two screw caps.
+8. Press one end straight into the wall plate until it clicks. Each end has a springy latch.
 8. Release it again with a thin flat screwdriver in the narrow gap at the very edge of the side, beside the wall plate. Take a side off, at the end of this guide, explains the twist.
 9. Print the front cover and remaining three sides.
 10. Clear the side slits and front cover socket roofs as before.
@@ -182,7 +191,7 @@ ${only("11. Clear any stringing from the openings of the picture.\n")}
 
 Warning: Never connect the LED directly to 5 V or mains. Observe polarity at the LED and driver.
 
-1. Center the LED on the PCB with its long axis running left to right.
+1. Place the LED on the PCB with its long axis running left to right. ${led.clear ? "Center the small chip that you see in the clear lens. It sits 0.25 mm off the middle of the LED." : "Center it."}
 2. Solder the LED to the pads.
 3. Scrape the enamel off both ends of each wire.
 4. Tin the bare ends.
@@ -217,11 +226,11 @@ Check before the glue sets. Lens height affects sharpness. A deep lens cuts off 
 ## Test the light
 
 1. Connect the wires to the switched-off driver, matching polarity.
-2. Switch on the driver. The LED should light up white.
+2. Switch on the driver. The LED should light up ${shade}.
 3. Switch off the driver.
 4. Disconnect the wires from the driver.
 
-Note: The wall takes the color of the fitted LED. The app’s preview color doesn’t change it. A different LED can change brightness and sharpness.
+Note: The wall takes the color of the fitted LED. This guide is for ${shade}. For another color, choose it in the app and download the files again. The printed parts stay the same.
 
 ## Join the sides
 
@@ -387,7 +396,7 @@ export function ledAssembly(
   const front = height - spec.lightCenter;
   const lensDepth = spec.depth - spec.base;
   add(
-    spec.part,
+    "LED",
     new T.BoxGeometry(spec.lensWidth, spec.height, lensDepth),
     new T.MeshBasicMaterial({ color }),
     0,
@@ -410,7 +419,7 @@ export function ledAssembly(
       spec.boardDepth,
       64,
     ),
-    new T.MeshStandardMaterial({ color: 0x286956 }),
+    new T.MeshStandardMaterial({ color: 0x1f1f21 }),
     0,
     0,
     front + spec.depth + spec.boardDepth / 2,

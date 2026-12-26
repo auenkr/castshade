@@ -30,7 +30,7 @@
 <path class="line" d="M115.4 250H230.6"/>
 <text x="173" y="243" text-anchor="middle" class="dim">64</text>
 <text x="173" y="446" text-anchor="middle">Ø9.6 entry, 4.6 slot</text>
-<text x="173" y="465" text-anchor="middle" class="note">Slide down 10 to seat</text>
+<text x="173" y="465" text-anchor="middle" class="note">Slide down 10 to seat, capped inside</text>
 <rect x="341" y="93" width="20" height="414" fill="url(#wall)"/>
 <path stroke="#78919e" d="M361 93V507"/>
 <text transform="translate(335 300) rotate(-90)" text-anchor="middle" class="note">Wall</text>

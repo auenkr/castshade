@@ -4,9 +4,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { lid, maxDiameterCM, mountSpacing } from "../src/editor/geometry.ts";
 import { outer, plate } from "../src/editor/geometry.ts";
 import { maxLedHeight } from "../src/editor/autoHeight.ts";
-import { ledSpec } from "../src/editor/led.ts";
+import { ledFor, leds } from "../src/editor/led.ts";
 import { excludedWidth } from "../src/editor/simulator.ts";
-import { designs, groups } from "../src/catalog.ts";
+import { designs, groups, lights } from "../src/catalog.ts";
 import { facts } from "../src/facts.ts";
 import { missing, pageFor, pages, site } from "../src/seo.ts";
 import { results } from "../src/site/results.ts";
@@ -47,10 +47,13 @@ test("published dimensions match the model", () => {
   assert.equal(facts.depth, `${depth(60)} to ${depth(maxLedHeight)}`);
   assert.equal(facts.shadow, `32 to ${maxDiameterCM}`);
   assert.equal(facts.hidden, Math.round(excludedWidth(maxLedHeight) / 10));
-  assert.equal(
-    facts.led,
-    "Kingbright " + ledSpec.part.replace("Kingbright ", ""),
-  );
+  assert.equal(facts.led, ledFor(lights.green[1]).part);
+  for (const [name, color] of Object.values(lights)) {
+    assert.equal(ledFor(color).name, name);
+    assert.equal(ledFor(color).color, color);
+  }
+  for (const led of leds)
+    if (led.part) assert.ok(llms.includes(led.part.split(" ")[1]), led.part);
   for (const text of [
     `${facts.face} × ${facts.face} mm face`,
     `${facts.depth} mm deep`,
