@@ -37,7 +37,7 @@ export type Design = {
 };
 const crop = (x: number, y: number, size: number): Crop => ({ x, y, size });
 function clip(
-  id: Exclude<Front, "loki" | "wanted">,
+  id: Exclude<Front, "loki" | "wanted" | "pirate">,
   name: string,
   group: Design["group"],
   light: Design["light"],
@@ -224,18 +224,20 @@ export const designs: Design[] = [
     crop: crop(0, 0, 100),
     diameter: 90,
   },
-  clip(
-    "pirate",
-    "Straw Hat Luffy",
-    "Stories and film",
-    "blue",
-    crop(0, 0, 86),
-    "Luffy grins beneath his straw hat on the glowing front cover. The Jolly Roger casts a skull and crossed swords on the wall.",
-    "Blue light looks like a night at sea.",
-    "Calico Jack pirate logo",
-    "Clue",
-    3710,
-  ),
+  {
+    id: "pirate",
+    name: "Straw Hat Luffy",
+    group: "Stories and film",
+    light: "blue",
+    crop: crop(-0.025, 0.015, 88),
+    diameter: 90,
+    threshold: 60,
+    art: "/art/pirate.png",
+    front: "pirate",
+    about:
+      "Luffy’s portrait lights up on the cover. On the wall he stands with his hands clasped, his straw hat high above the box.",
+    why: "Blue light looks like a night at sea.",
+  },
   clip(
     "cheshire-cat",
     "Cheshire Cat",

@@ -78,13 +78,20 @@ export function DesignPage({ design }: { design: Design }) {
             The parts list asks for one {light.toLowerCase()} LED, 1.6 × 0.8 mm
             in size. Pick another color in the editor and the list follows.
           </p>
+          {design.front === "pirate" && (
+            <p className="note">
+              Portrait and silhouette adapted from the{" "}
+              <a href="https://one-piece.com/character/luffy/">
+                official One Piece character artwork
+              </a>
+              . © Eiichiro Oda / Shueisha, Toei Animation.
+            </p>
+          )}
           {design.credit && (
             <p className="note">
               Shadow:{" "}
               <a href={creditURL(design.credit.page)}>{design.credit.title}</a>{" "}
               by {design.credit.author} on Openclipart, released under CC0 1.0.
-              {design.front === "pirate" &&
-                " The Luffy portrait is fan art, not part of the CC0 drawing."}
               {frontCredit && (
                 <>
                   {" "}

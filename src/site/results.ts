@@ -13,7 +13,7 @@ export const results: Record<string, { match: number; depth: string }> = {
   buddha: { match: 97, depth: "101.4" },
   om: { match: 96, depth: "95.4" },
   loki: { match: 93, depth: "101.4" },
-  pirate: { match: 94, depth: "101.4" },
+  pirate: { match: 91, depth: "101.4" },
   "cheshire-cat": { match: 83, depth: "101.4" },
   witch: { match: 97, depth: "101.4" },
   reaper: { match: 90, depth: "101.4" },
