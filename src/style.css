@@ -177,61 +177,67 @@ svg.lucide {
   inset: 0;
   pointer-events: none;
 }
-.beamLoader {
+.layerLoader {
   display: grid;
   place-items: center;
-  width: 138px;
+  width: 88px;
   aspect-ratio: 1;
   color: var(--lamp-color, var(--color-primary));
-  background: radial-gradient(circle, currentColor, transparent 67%);
-  border-radius: 50%;
+  background: radial-gradient(ellipse 48% 14% at 50% 86%, #0008, transparent);
 }
-.beamLoader::before,
-.beamLoader::after {
+.layerLoader::before,
+.layerLoader::after,
+.layerLoader span {
   content: "";
   grid-area: 1 / 1;
+  width: 62%;
   aspect-ratio: 1;
-}
-.beamLoader::before {
-  width: 100%;
-  background: repeating-conic-gradient(
-    currentColor 0 8deg,
-    transparent 9deg 30deg
-  );
-  mask-image: radial-gradient(circle, #000 15%, transparent 70%);
-  animation: castRays 4s linear infinite;
-}
-.beamLoader::after {
-  z-index: 1;
-  width: 23%;
-  border-radius: 10%;
-  background: #211f23;
+  border-radius: 15%;
+  transform: scaleY(0.56) rotate(45deg);
+  background: linear-gradient(135deg, #46434a, #211f23);
   box-shadow:
-    0 0 12px currentColor,
-    inset 0 0 0 1px #ffffff38;
+    inset 0 0 0 1px #ffffff42,
+    3px 3px 0 #100f12;
+}
+.layerLoader::before {
+  translate: 0 30%;
+  animation: seatLayer 1.8s ease-in-out infinite;
+}
+.layerLoader span {
+  background: currentColor;
+  box-shadow:
+    0 0 18px currentColor,
+    inset 0 0 0 1px #ffffff85;
+}
+.layerLoader::after {
+  translate: 0 -30%;
+  animation: liftLayer 1.8s ease-in-out infinite;
 }
 .beamStatus {
   display: flex;
   gap: 8px;
   align-items: center;
 }
-.beamStatus .beamLoader {
+.beamStatus .layerLoader {
   flex: none;
-  width: 30px;
+  width: 26px;
 }
-.beamStatus .beamLoader::after {
-  box-shadow: 0 0 3px currentColor;
+.beamStatus .layerLoader span {
+  box-shadow: 0 0 5px currentColor;
 }
-@keyframes castRays {
+@keyframes seatLayer {
   50% {
-    transform: rotate(90deg) scale(0.74);
+    translate: 0 15%;
   }
-  100% {
-    transform: rotate(180deg);
+}
+@keyframes liftLayer {
+  50% {
+    translate: 0 -12%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .beamLoader::before {
+  .layerLoader::before,
+  .layerLoader::after {
     animation: none;
   }
 }

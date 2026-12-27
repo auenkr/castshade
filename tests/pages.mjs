@@ -32,7 +32,7 @@ try {
   }
   // The home page must describe the lamp without JavaScript.
   assert.match(await text("/"), /What is a shadow lamp\?/);
-  assert.match(await text("/editor"), /class="beamLoader"/);
+  assert.match(await text("/editor"), /class="layerLoader"/);
   for (const link of links) {
     const response = await fetch(base + link);
     assert.equal(response.status, 200, link);
@@ -65,12 +65,13 @@ try {
   await p.getByRole("heading", { name: "Shadow lamp designs" }).waitFor();
   assert.match(await p.title(), /Catalog/);
   assert.equal(await p.locator(".shadows li").count(), designs.length);
-  await p.getByRole("button", { name: "Faith" }).click();
+  assert.equal(await p.getByRole("button", { name: "Faith" }).count(), 0);
+  await p.getByRole("button", { name: "Animals" }).click();
   assert.equal(
     await p.locator(".shadows li").count(),
-    designs.filter((d) => d.group === "Faith").length,
+    designs.filter((d) => d.group === "Animals").length,
   );
-  await p.getByRole("link", { name: "Buddha in a lotus" }).click();
+  await p.getByRole("link", { name: "Lion" }).click();
   await p.getByText("Open in the editor").waitFor();
   await p.getByRole("button", { name: "Front close-up" }).click();
   await p.locator(".frontDetail img").evaluate((image) => image.decode());
@@ -78,15 +79,15 @@ try {
   await p.locator(".wallLight img").waitFor();
   assert.equal(
     await p.locator('link[rel="canonical"]').getAttribute("href"),
-    site + "/catalog/buddha",
+    site + "/catalog/lion",
   );
   await p.getByText("Open in the editor").click();
   await p.getByText("Mesh verified").waitFor();
-  assert.equal(await p.locator(".source b").innerText(), "Buddha in a lotus");
+  assert.equal(await p.locator(".source b").innerText(), "Lion");
   await p.locator(".cover img.glow").waitFor();
-  assert.equal(await p.locator(".swatches input").inputValue(), "#ffcf8a");
+  assert.equal(await p.locator(".swatches input").inputValue(), "#ff9a3c");
   await p.goBack();
-  await p.getByRole("heading", { name: "Buddha in a lotus" }).waitFor();
+  await p.getByRole("heading", { name: "Lion" }).waitFor();
   // Links shared before the editor moved.
   await p.goto(base + "/?example=throne");
   await p.waitForURL(/\/editor\?design=loki/);

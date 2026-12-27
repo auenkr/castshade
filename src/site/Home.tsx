@@ -14,7 +14,7 @@ const popular = pick(
   "nosferatu",
   "samurai",
   "medusa",
-  "shiva",
+  "phoenix",
   "dragon",
   "spartan",
   "pirate",

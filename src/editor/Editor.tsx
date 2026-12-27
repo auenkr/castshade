@@ -714,7 +714,9 @@ export function Editor({ design }: { design: Design }) {
             (checking || waiting) &&
             !error && (
               <div className="validationNote beamStatus" role="status">
-                <i className="beamLoader" aria-hidden="true" />
+                <i className="layerLoader" aria-hidden="true">
+                  <span />
+                </i>
                 {checking ? stage : "Fitting front cover…"}
               </div>
             )}
@@ -728,7 +730,11 @@ export function Editor({ design }: { design: Design }) {
           )}
           {!result && (!estimating || model) && (
             <p role="status" className={error ? "notice" : "lampLoading"}>
-              {!error && <i className="beamLoader" aria-hidden="true" />}
+              {!error && (
+                <i className="layerLoader" aria-hidden="true">
+                  <span />
+                </i>
+              )}
               {error || stage}
             </p>
           )}

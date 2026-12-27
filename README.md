@@ -67,7 +67,7 @@ To add a picture, run `node scripts/front.mjs <name> <image> [x y size]`, add th
 
 ## Strength
 
-Each side is 2 mm thick and has two diagonal braces that lean in opposite directions. The generator tries every straight line between the end bands and keeps the pair that hides the least lit wall. Braces inside dark artwork are invisible. Others add thin lines to the shadow and lower the overlap score. The catalog designs score 82–98% with braces included.
+Each side is 2 mm thick and has two diagonal braces that lean in opposite directions. The generator tries every straight line between the end bands and keeps the pair that hides the least lit wall. Braces inside dark artwork are invisible. Others add thin lines to the shadow and lower the overlap score. The catalog designs score 83–98% with braces included.
 
 [tests/structure.ts](tests/structure.ts) models the four sides as plane-stress finite elements between rigid end rings, using E = 2 GPa. These are the largest values for a 5 N (about 500 g) push, pull or twist at the front cover:
 

@@ -64,21 +64,21 @@ try {
   await p.goto(editor + "?design=loki");
   await p.waitForFunction(() => !!window.resumeGeneration);
   assert.ok(await draft.isVisible());
-  const beams = p.locator(".validationNote .beamLoader");
-  assert.ok(await beams.isVisible());
+  const layers = p.locator(".validationNote .layerLoader");
+  assert.ok(await layers.isVisible());
   await p.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(
-    await beams.evaluate(
+    await layers.evaluate(
       (element) => getComputedStyle(element, "::before").animationName,
     ),
     "none",
   );
   await p.emulateMedia({ reducedMotion: "no-preference" });
   assert.equal(
-    await beams.evaluate(
+    await layers.evaluate(
       (element) => getComputedStyle(element, "::before").animationName,
     ),
-    "castRays",
+    "seatLayer",
   );
   assert.ok(
     await draft.evaluate((c) => {
@@ -94,7 +94,7 @@ try {
   await p.evaluate(() => window.resumeGeneration());
   await p.locator('.wall canvas[width="800"]').waitFor();
   await verified.waitFor();
-  await beams.waitFor({ state: "detached" });
+  await layers.waitFor({ state: "detached" });
   assert.equal(
     await p.locator(".source b").innerText(),
     "Loki, god of mischief",
