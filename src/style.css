@@ -31,6 +31,7 @@ button:focus-visible {
 .row,
 .status,
 :where(.app) h2,
+.titleBar,
 .help,
 .tabs,
 .tools,
@@ -66,8 +67,16 @@ button:focus-visible {
   grid-template-columns: 326px auto;
   height: calc(100dvh - 72px);
 }
+:where(.app) header nav {
+  display: flex;
+  gap: 26px;
+}
+:where(.app) section:last-of-type {
+  border-bottom: 0;
+}
 :where(.app) aside {
   overflow: auto;
+  scroll-padding-bottom: calc(var(--finish, 110px) + 12px);
   display: flex;
   flex-direction: column;
   background: #1b1b1e;
@@ -87,7 +96,7 @@ button:focus-visible {
 :where(.app) h2 > svg {
   color: #b7b7bf;
 }
-:where(.app) h2 button {
+:where(.app) .titleBar button {
   color: #9d9da5;
 }
 svg.lucide {
@@ -143,14 +152,73 @@ svg.lucide {
   width: 14px;
   height: 14px;
 }
-.status {
+.finish {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   margin-top: auto;
-  padding: 22px 24px;
-  color: #a6e7bd;
+  padding: 14px 22px 18px;
+  display: grid;
+  gap: 12px;
+  background: #1b1b1e;
+  border-top: 1px solid #343437;
+}
+.status {
+  min-height: 24px;
+  color: #c3c3ca;
   font-size: 13px;
+}
+.status.ready {
+  color: #a6e7bd;
+}
+.status.failed {
+  color: var(--color-primary);
+}
+.status > :last-child:not(svg) {
+  margin-left: auto;
 }
 .status span {
   color: #adadb4;
+}
+.status b {
+  font-weight: inherit;
+}
+.status button {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.history {
+  display: flex;
+  gap: 2px;
+  margin: -6px -8px -6px auto;
+}
+.history button {
+  padding: 8px;
+  border-radius: 6px;
+}
+.cropActions > button:disabled,
+.tools button:disabled,
+.history button:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.dropHint {
+  position: fixed;
+  inset: 12px;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  pointer-events: none;
+  border: 2px dashed var(--color-primary);
+  border-radius: 16px;
+  background: #191719e6;
+  color: #f4f0ea;
+  font:
+    650 clamp(24px, 3vw, 36px) "Bricolage Grotesque Variable",
+    sans-serif;
 }
 .editorBoot,
 .lampLoading {
@@ -218,6 +286,11 @@ svg.lucide {
   gap: 8px;
   align-items: center;
 }
+/* The corners beside the round light are free. */
+.validationNote.beamStatus {
+  inset: auto auto 78px 24px;
+  transform: none;
+}
 .beamStatus .layerLoader {
   flex: none;
   width: 26px;
@@ -247,6 +320,9 @@ svg.lucide {
   isolation: isolate;
   background: #181719;
 }
+html:has(.expanded, dialog[open]) {
+  overflow: hidden;
+}
 .expanded {
   position: fixed;
   inset: 0;
@@ -262,6 +338,7 @@ svg.lucide {
 }
 .wall {
   background: #191719;
+  padding: 88px 24px;
 }
 .cover {
   position: absolute;
@@ -284,8 +361,8 @@ svg.lucide {
   max-width: none;
 }
 .light {
-  position: absolute;
-  width: 90cqmin;
+  position: relative;
+  width: 100cqmin;
   aspect-ratio: 1;
   transform: scale(var(--scale));
   display: grid;
@@ -365,18 +442,14 @@ svg.lucide {
   min-width: 35px;
   color: #ededee;
 }
-.tools i {
-  height: 18px;
-  width: 1px;
-  background: #ffffff30;
-  margin: 0 4px;
-}
 .split,
 .measure {
   left: 24px;
 }
 .measure {
   position: absolute;
+  display: flex;
+  gap: 14px;
   bottom: 37px;
   color: #fffc;
   font-size: 12px;
@@ -408,7 +481,7 @@ dialog p {
   max-width: min(640px, 94vw);
   padding-top: 0;
 }
-.guide h2 {
+.guide .titleBar {
   position: sticky;
   top: 0;
   padding: 20px 0 14px;
@@ -449,9 +522,6 @@ dialog::backdrop {
     gap: 19px;
     padding: 19px 23px;
   }
-  .status {
-    padding: 16px 23px;
-  }
 }
 @media (max-width: 920px) {
   .measure,
@@ -471,8 +541,14 @@ dialog::backdrop {
   :where(.app) strong {
     font-size: 17px;
   }
-  .help span {
+  .help svg {
     display: none;
+  }
+  .help {
+    min-height: 44px;
+  }
+  :where(.app) header nav {
+    gap: 18px;
   }
   :where(.app) main {
     display: flex;
@@ -480,9 +556,43 @@ dialog::backdrop {
     height: auto;
   }
   :where(.app) article {
-    order: -1;
-    height: 53dvh;
-    min-height: 345px;
+    height: 44dvh;
+    min-height: 300px;
+    border-bottom: 1px solid #323237;
+  }
+  html:has(.app) {
+    scroll-padding-bottom: calc(var(--finish, 110px) + 12px);
+  }
+  /* Keep the shadow in sight while its settings scroll below it. */
+  @media (min-height: 600px) {
+    html:has(.app) {
+      scroll-padding-top: calc(max(44dvh, 300px) + 12px);
+    }
+    :where(.app) article {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+  }
+  .wall {
+    padding: 60px 16px 14px;
+  }
+  .sourceEdit {
+    min-height: 40px;
+    margin-top: 0;
+  }
+  .sourceEdit kbd {
+    display: none;
+  }
+  .history button {
+    padding: 12px;
+  }
+  [data-slot="slider-thumb"] {
+    width: 22px;
+    height: 22px;
+  }
+  [data-slot="slider"] {
+    min-height: 32px;
   }
   .expanded {
     height: 100dvh;
@@ -492,36 +602,45 @@ dialog::backdrop {
   }
   .tabs,
   .expand {
-    top: 12px;
+    top: 8px;
+  }
+  .tabs {
+    left: 10px;
+    transform: none;
   }
   .expand {
     right: 10px;
-    padding: 8px;
+    padding: 11px;
   }
   .tabs button {
-    padding: 7px 9px;
-    font-size: 12px;
+    padding: 8px 12px;
   }
+  /* The light is round, so there is room for a narrow bar beside it. */
   .tools {
-    bottom: 12px;
+    flex-direction: column-reverse;
+    left: auto;
+    right: 10px;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-38%);
+    padding: 2px;
   }
   .tools button {
-    padding: 6px;
-  }
-  .measure {
-    display: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    min-height: 36px;
+    padding: 0;
+    font-size: 11px;
   }
   .split {
-    bottom: 12px;
-    left: 8px;
-    font-size: 11px;
-    padding: 10px 6px;
+    bottom: 10px;
+    left: 10px;
+    font-size: 12px;
+    padding: 11px 10px;
   }
   .split svg {
     display: none;
-  }
-  .light {
-    width: 88cqmin;
   }
   :where(.app) section {
     gap: 19px;
@@ -535,10 +654,7 @@ dialog::backdrop {
 }
 @media (max-width: 740px) {
   .split.inside {
-    right: 8px;
-  }
-  .split {
-    bottom: 60px;
+    right: 10px;
   }
 }
 .cropDialog {
@@ -548,6 +664,8 @@ dialog::backdrop {
 }
 .cropDialog h2 {
   font-size: 18px;
+}
+.cropDialog .titleBar {
   margin-bottom: 20px;
 }
 .cropLayout {
@@ -573,6 +691,10 @@ dialog::backdrop {
 }
 .cropStage:focus-visible {
   outline: 2px solid var(--color-primary);
+}
+.model:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
 }
 .cropStage canvas {
   filter: none;
@@ -638,23 +760,45 @@ dialog::backdrop {
     gap: 10px;
     font-size: 13px;
   }
-  .cropDialog h2 {
+  .cropDialog .titleBar {
     margin-bottom: 12px;
+  }
+  .cropDialog h2 {
     font-size: 16px;
   }
 }
-.cropDialog h2 button {
+.cropDialog .titleBar button {
   margin-left: auto;
 }
 @media (max-width: 740px) {
   .measure {
-    display: block;
     left: 10px;
-    bottom: 62px;
-    font-size: 11px;
-    background: #161618bc;
-    border-radius: 5px;
-    padding: 4px 6px;
+    bottom: 10px;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .finish {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 10px 21px;
+    gap: 6px;
+  }
+  .finish > button {
+    padding-inline: 16px;
+  }
+  .status {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+  /* The words wrap beside the icon. Only a button moves to its own line. */
+  .status b {
+    flex: 1 1 0;
+  }
+  .status > button {
+    flex-basis: 100%;
+    text-align: left;
+    margin-left: 0;
+    min-height: 32px;
   }
 }
 .swatches {
@@ -672,6 +816,9 @@ dialog::backdrop {
 .swatches button[aria-pressed="true"] {
   outline: 1.5px solid white;
   outline-offset: 3px;
+}
+.swatches button:focus-visible {
+  outline: 2px solid var(--color-primary);
 }
 .swatches label {
   background: conic-gradient(#ff6464, #fc6, #70ff9c, #70dfff, #bd71ff, #ff6464);
@@ -692,8 +839,7 @@ dialog::backdrop {
 }
 @media (max-width: 740px) {
   .split.inside.png {
-    bottom: 14px;
-    right: 9px;
+    bottom: 10px;
   }
 }
 .cropDialog {
@@ -795,7 +941,7 @@ dialog::backdrop {
     width: min(730px, 94vw);
     padding: 16px 20px;
   }
-  .cropDialog h2 {
+  .cropDialog .titleBar {
     margin-bottom: 10px;
   }
 }
@@ -831,7 +977,7 @@ dialog::backdrop {
   font-size: 12px;
   line-height: 1.45;
   color: #b7b7c0;
-  margin: 14px 0 0;
+  margin: 0;
 }
 .validationNote {
   position: absolute;
@@ -870,16 +1016,9 @@ dialog::backdrop {
   .sourceEdit {
     margin-top: 0;
   }
-  .status {
-    padding: 13px 22px;
-  }
   .source img {
     height: 56px;
     width: 53px;
-  }
-  .settingHelp {
-    margin-top: 11px;
-    line-height: 1.4;
   }
 }
 @media (min-width: 741px) and (max-height: 830px) {
@@ -940,25 +1079,35 @@ dialog::backdrop {
 }
 .boxDimensions span {
   display: block;
-  margin-bottom: 3px;
+  margin: 3px 0;
   color: #bbbabe;
   font-size: 11px;
 }
-.boxDimensions ~ .validationNote {
-  top: 144px;
+.boxDimensions ~ .validationNote.rejected {
+  top: 162px;
 }
 @media (max-width: 740px) {
+  /* Under the view tabs, clear of the model and of the zoom buttons. */
   .boxDimensions {
-    top: 56px;
-    right: 10px;
-    padding: 6px 9px;
+    top: 58px;
+    left: 12px;
+    right: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    text-align: left;
     font-size: 12px;
   }
   .boxDimensions span {
-    font-size: 10px;
+    display: inline;
+    margin-left: 6px;
   }
-  .boxDimensions ~ .validationNote {
-    top: 110px;
+  .boxDimensions span:first-child {
+    display: none;
+  }
+  .boxDimensions ~ .validationNote.rejected {
+    top: 84px;
   }
 }
 .cropStage.transparent {
@@ -983,4 +1132,190 @@ dialog::backdrop {
   font-size: 12px;
   margin-top: 3px;
   font-weight: 400;
+}
+@media (max-width: 920px) {
+  .validationNote.beamStatus {
+    bottom: 134px;
+    left: 16px;
+  }
+}
+@media (max-width: 740px) {
+  .validationNote.beamStatus {
+    bottom: 58px;
+    left: 10px;
+    padding: 5px;
+  }
+  .validationNote.beamStatus > span {
+    display: none;
+  }
+}
+@media (max-width: 920px) {
+  .status > span {
+    display: none;
+  }
+}
+.status.failed {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.status.failed b {
+  flex-basis: 100%;
+}
+.status.failed button {
+  flex-basis: auto;
+  margin-left: 0;
+}
+.cropActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 20px;
+}
+@media (max-width: 740px) {
+  .cropActions {
+    column-gap: 10px;
+  }
+  /* If it does not fit beside the others, it fills its own line. */
+  .cropDone {
+    flex-grow: 1;
+  }
+  .finish:has(.failed button) {
+    grid-template-columns: 1fr;
+  }
+}
+/* Full view has room below the light. Beside it, the bar would cover it. */
+@media (max-width: 740px) {
+  .expanded .tools {
+    flex-direction: row;
+    left: 50%;
+    right: auto;
+    top: auto;
+    bottom: 10px;
+    transform: translateX(-50%);
+  }
+}
+/* A phone held sideways. */
+@media (min-width: 741px) and (max-height: 500px) {
+  :where(.app) header {
+    height: 52px;
+  }
+  :where(.app) main {
+    height: calc(100dvh - 52px);
+  }
+  .wall {
+    padding: 58px 60px 10px;
+  }
+  .tabs,
+  .expand {
+    top: 8px;
+  }
+  .tools {
+    flex-direction: column-reverse;
+    left: auto;
+    right: 16px;
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    padding: 2px;
+  }
+  .split,
+  .measure {
+    bottom: 10px;
+  }
+  .measure {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .boxDimensions {
+    top: 58px;
+    right: auto;
+    left: 16px;
+    max-width: 145px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    text-align: left;
+    font-size: 12px;
+  }
+  .boxDimensions span:first-child {
+    display: none;
+  }
+  .validationNote.beamStatus {
+    bottom: 56px;
+    left: 16px;
+    padding: 5px;
+  }
+  .validationNote.beamStatus > span {
+    display: none;
+  }
+  .finish {
+    padding-block: 8px;
+    gap: 6px;
+  }
+}
+:where(.app) .toast {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  border: 1px solid #5a5457;
+  border-radius: 10px;
+  background: #2a272a;
+  color: #f6f6f7;
+  font-size: 14px;
+}
+.toast button {
+  padding: 6px;
+  margin: -6px -8px -6px 0;
+}
+.toast.frontFailed {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.toast.frontFailed b {
+  font-weight: inherit;
+}
+.toast.frontFailed button {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.cropHint {
+  font-size: 12px;
+  color: #b7b7bf;
+}
+.cropAdjust {
+  align-self: start;
+}
+@media (max-width: 740px) {
+  .toast.frontFailed b {
+    flex-basis: 100%;
+  }
+}
+/* In full view nothing else on the page says what is going on. */
+.expanded .validationNote.beamStatus {
+  padding: 8px 12px;
+}
+.expanded .validationNote.beamStatus > span {
+  display: inline;
+}
+.notice button {
+  display: block;
+  margin: 8px auto 0;
+  padding: 6px 12px;
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }

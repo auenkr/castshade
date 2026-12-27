@@ -429,6 +429,9 @@ export function ledAssembly(
   return group;
 }
 
+// The side the model was turned to. Every change on screen builds the view
+// again, and it must not turn back each time.
+export type Turn = { split: boolean; from: T.Vector3 };
 export function render(
   el: HTMLDivElement,
   items: ReturnType<typeof parts>,
@@ -438,22 +441,21 @@ export function render(
   cutaway: boolean,
   ledColor: string,
   corner: Corner,
-  picture = false,
+  picture: boolean,
+  turn: { current?: Turn },
 ) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   el.append(r.domElement);
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(38, 1, 1, 2000);
   const center = new T.Vector3(split ? 52 : 0, 0, height / 2);
-  camera.position
-    .set(
-      ...((split ? [330, 250, 500] : [235, 152, 236]) as [
-        number,
-        number,
-        number,
-      ]),
-    )
-    .add(center);
+  const from =
+    turn.current?.split === split
+      ? turn.current.from
+      : split
+        ? new T.Vector3(330, 250, 500)
+        : new T.Vector3(235, 152, 236);
+  camera.position.copy(from).add(center);
   const controls = new OrbitControls(camera, r.domElement);
   controls.target.copy(center);
   controls.update();
@@ -476,7 +478,29 @@ export function render(
   glow.target.position.set(electronics.position.x, 0, 0);
   scene.add(glow, glow.target);
   const draw = () => r.render(scene, camera);
-  controls.addEventListener("change", draw);
+  controls.addEventListener("change", () => {
+    turn.current = { split, from: camera.position.clone().sub(center) };
+    draw();
+  });
+  const steer = (e: KeyboardEvent) => {
+    const [across, up] =
+      {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      }[e.key] ?? [];
+    if (across === undefined || up === undefined) return;
+    e.preventDefault();
+    const at = new T.Spherical().setFromVector3(
+      camera.position.clone().sub(center),
+    );
+    at.theta += across * 0.15;
+    at.phi += up * 0.15;
+    camera.position.setFromSpherical(at.makeSafe()).add(center);
+    controls.update();
+  };
+  el.addEventListener("keydown", steer);
   const observer = new ResizeObserver(() => {
     const w = el.clientWidth,
       h = el.clientHeight;
@@ -490,6 +514,7 @@ export function render(
   observer.observe(el);
   return () => {
     observer.disconnect();
+    el.removeEventListener("keydown", steer);
     controls.dispose();
     for (const obj of electronics.children)
       if (obj instanceof T.Mesh) {

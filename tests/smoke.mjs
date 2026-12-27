@@ -24,12 +24,12 @@ try {
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(30000);
-  const verified = p.getByText("Mesh verified");
+  const verified = p.getByText("Ready to download");
   const generate = p.getByText("Generate shadow");
   const upload = p.locator("input[type=file]:not([aria-label])");
   const save = async (name) => {
     const dl = p.waitForEvent("download");
-    await p.getByText("Export STL").click();
+    await p.getByText("Download STL files").click();
     const path = join(dir, name + ".zip");
     await (await dl).saveAs(path);
     const files = unzipSync(await readFile(path));
@@ -90,7 +90,7 @@ try {
       );
     }),
   );
-  assert.ok(await p.getByText("Export STL").isDisabled());
+  assert.ok(await p.getByText("Download STL files").isDisabled());
   await p.evaluate(() => window.resumeGeneration());
   await p.locator('.wall canvas[width="800"]').waitFor();
   await verified.waitFor();
@@ -116,7 +116,7 @@ try {
   const initial = await p.locator(".measure").textContent();
   console.log(initial);
   assert.match(initial, /73 cm/);
-  assert.match(initial, /(8[5-9]|9[0-9])% shadow overlap/);
+  assert.match(initial, /(8[5-9]|9[0-9])% match/);
   assert.equal(await p.locator(".swatches input").inputValue(), "#00ff1e");
   assert.deepEqual(
     await p
@@ -156,7 +156,7 @@ try {
     ["Threshold", /cutoff/],
     ["Image scale", /Zooms/],
     ["Invert shadow", /Transparent/],
-    ["Projection diameter", /wider circle/],
+    ["Shadow width", /wider circle/],
   ]) {
     await helpFor(label).hover();
     await tooltip.waitFor();
@@ -187,9 +187,18 @@ try {
   assert.match(instructions, /until it clicks/);
   assert.match(instructions, /out sideways at either edge/);
   assert.doesNotMatch(instructions, /M2/);
-  const diameter = p.locator(
-    'aside [aria-label="Projection diameter"] [role=slider]',
-  );
+  const diameter = p
+    .locator("aside")
+    .getByRole("slider", { name: "Shadow width" });
+  await p.getByRole("button", { name: "See how to build it" }).waitFor();
+  await p.getByRole("button", { name: "Red LED" }).click();
+  // The last ZIP lists another LED, so it no longer counts.
+  await verified.waitFor();
+  // Undo covers the light as well.
+  const undo = p.getByRole("button", { name: "Undo" });
+  const color = p.locator(".swatches input");
+  await undo.click();
+  assert.equal(await color.inputValue(), "#00ff1e");
   await p.getByRole("button", { name: "Red LED" }).click();
   const red = await save("red");
   assert.match(
@@ -201,7 +210,9 @@ try {
   await saveProjection("Rose");
   await p.getByRole("button", { name: "White LED", exact: true }).click();
   // Reproduce the screenshot and the 32 cm setting using actual slider events.
-  const scale = p.locator('aside [aria-label="Image scale"]');
+  const scale = p.locator("aside [data-slot=slider]", {
+    has: p.getByRole("slider", { name: "Image scale" }),
+  });
   assert.equal(
     await p.locator('aside [aria-label="LED distance from wall"]').count(),
     0,
@@ -225,8 +236,8 @@ try {
   await p.waitForFunction(() => !!window.resumeGeneration);
   assert.ok(await draft.isVisible());
   assert.match(await p.locator(".measure").innerText(), /32 cm/);
-  assert.doesNotMatch(await p.locator(".measure").innerText(), /overlap/);
-  assert.ok(await p.getByText("Export STL").isDisabled());
+  assert.doesNotMatch(await p.locator(".measure").innerText(), /match/);
+  assert.ok(await p.getByText("Download STL files").isDisabled());
   assert.equal(await p.getByText("4K PNG").count(), 0);
   await p.evaluate(() => window.resumeGeneration());
   assert.equal(await p.locator(".light").isVisible(), true);
@@ -249,7 +260,55 @@ try {
       .innerText(),
     /Box depth [0-9]+\.4 mm/,
   );
+  await p.getByRole("button", { name: "Undo" }).click();
+  // These are the parts that were saved above.
+  await p.getByText("Downloaded").waitFor();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "32");
+  await p.keyboard.press("Control+Shift+z");
+  await verified.waitFor();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "90");
+  assert.ok(await p.getByRole("button", { name: "Redo" }).isDisabled());
+  // Undo straight after a change, before it has settled. Redo must restore it.
+  const aqua = p.getByRole("button", { name: "Aqua LED" });
+  await aqua.evaluate((swatch) => {
+    swatch.click();
+    setTimeout(() => document.querySelector("[aria-label=Undo]").click(), 60);
+  });
+  await p.waitForTimeout(400);
+  assert.equal(await aqua.getAttribute("aria-pressed"), "false");
+  await p.getByRole("button", { name: "Redo" }).click();
+  assert.equal(await aqua.getAttribute("aria-pressed"), "true");
+  await p.getByRole("button", { name: "Undo" }).click();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "90");
+  // Edit before an undone design has been checked again. The next undo must
+  // return to that design, not to the one that was undone.
+  await p.evaluate(() => {
+    window.pauseGeneration = true;
+  });
+  await p.getByRole("button", { name: "Undo" }).click();
+  await p.waitForFunction(() => !!window.resumeGeneration);
+  await p.evaluate(() => {
+    window.pauseGeneration = false;
+    delete window.resumeGeneration;
+  });
+  await diameter.press("ArrowRight");
+  await verified.waitFor();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "33");
+  await p.waitForTimeout(400);
+  await p.getByRole("button", { name: "Undo" }).click();
+  // These are the parts that were saved above.
+  await p.getByText("Downloaded").waitFor();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "32");
+  // Undo while an edit is still being checked. Redo must bring the edit back.
+  await diameter.press("ArrowRight");
+  await p.getByRole("button", { name: "Undo" }).click();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "32");
+  await p.getByRole("button", { name: "Redo" }).click();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "33");
+  await verified.waitFor();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), "33");
   await p.getByTitle("Reset settings").click();
+  assert.ok(await p.getByTitle("Reset settings").isDisabled());
   await verified.waitFor();
   assert.equal(await diameter.getAttribute("aria-valuenow"), "73");
   const light = p.locator(".light");
@@ -345,8 +404,15 @@ try {
       .decode(original["Assembly.txt"])
       .match(/120 × 120 × [\d.]+ mm/)[0];
     assert.ok((await dimensions.innerText()).includes(size));
-    const button = await p.locator(".expand").boundingBox();
     const badge = await dimensions.boundingBox();
+    if (p.viewportSize().width <= 740) {
+      const tabs = await p.locator(".tabs").boundingBox();
+      const zoom = await p.locator(".tools").boundingBox();
+      assert.ok(badge.y >= tabs.y + tabs.height);
+      assert.ok(badge.x >= 0 && badge.x + badge.width <= zoom.x);
+      return;
+    }
+    const button = await p.locator(".expand").boundingBox();
     assert.ok(badge.y > button.y + button.height);
     assert.ok(Math.abs(badge.x + badge.width - button.x - button.width) < 1);
   };
@@ -500,12 +566,16 @@ try {
     mask.equals(expected),
     "reloaded STL should reproduce every 4K shadow opacity",
   );
-  await p.getByText("Edit crop").click();
+  await p.getByRole("button", { name: "Edit crop" }).click();
   await p.getByText("Reset crop").click();
   await generate.click();
   await verified.waitFor();
-  const diameterBar = p.locator('aside [aria-label="Projection diameter"]');
-  await diameterBar.scrollIntoViewIfNeeded();
+  const diameterBar = p.locator("aside [data-slot=slider]", {
+    has: p.getByRole("slider", { name: "Shadow width" }),
+  });
+  // The preview and the export bar stay in view, so aim between them.
+  const center = (el) => el.scrollIntoView({ block: "center" });
+  await diameterBar.evaluate(center);
   const bounds = await diameterBar.boundingBox();
   await p.mouse.click(
     bounds.x + (bounds.width * (48 - 32)) / (90 - 32),
@@ -513,7 +583,7 @@ try {
   );
   await verified.waitFor();
   assert.equal(await diameter.getAttribute("aria-valuenow"), "48");
-  await scale.scrollIntoViewIfNeeded();
+  await scale.evaluate(center);
   const smallBar = await scale.boundingBox();
   await p.mouse.click(
     smallBar.x + (smallBar.width * (49 - 20)) / 280,
@@ -532,15 +602,16 @@ try {
   const beforeMask = await p
     .locator(".wall canvas")
     .evaluate((el) => el.toDataURL().slice(-1200));
-  await p.getByRole("switch", { name: "Invert shadow" }).click();
-  await p.getByText(/Kept the last valid design/).waitFor();
-  assert.equal(
-    await p
-      .getByRole("switch", { name: "Invert shadow" })
-      .getAttribute("aria-checked"),
-    "false",
+  // Inverting a silhouette would leave no shadow, so it is not offered.
+  assert.ok(
+    await p.getByRole("switch", { name: "Invert shadow" }).isDisabled(),
   );
-  assert.equal(await p.getByText("Export STL").isEnabled(), true);
+  await p.getByText("Downloaded").waitFor();
+  await scale.locator("[role=slider]").press("Home");
+  await p.getByText(/Kept the last valid design/).waitFor();
+  await p.getByText("Last valid design is ready").waitFor();
+  assert.equal(await p.getByText("Downloaded").count(), 0);
+  assert.equal(await p.getByText("Download STL files").isEnabled(), true);
   assert.equal(
     await p
       .locator(".wall canvas")
@@ -549,6 +620,148 @@ try {
   );
   const after = await save("after-rejection");
   assert.deepEqual(after, lastValid);
+  // Undo to a step that was never checked and cannot be made. Undo goes on to
+  // the step before it, and redo leads back through the valid ones.
+  await p.getByRole("button", { name: "Blue LED" }).click();
+  await scale.locator("[role=slider]").evaluate(async (thumb) => {
+    for (const type of ["keydown", "keyup"])
+      thumb.dispatchEvent(
+        new KeyboardEvent(type, { key: "Home", bubbles: true }),
+      );
+    await new Promise((done) => setTimeout(done, 20));
+    document.querySelector('[title="Reset settings"]').click();
+  });
+  const between = await diameter.getAttribute("aria-valuenow");
+  await verified.waitFor();
+  await diameter.press("ArrowLeft");
+  await verified.waitFor();
+  const last = await diameter.getAttribute("aria-valuenow");
+  assert.notEqual(last, between);
+  await p.getByRole("button", { name: "Red LED" }).click();
+  await p.getByRole("button", { name: "Blue LED" }).click();
+  await p.getByRole("button", { name: "Undo" }).click();
+  await p.getByRole("button", { name: "Undo" }).click();
+  await verified.waitFor();
+  await p.evaluate(async () => {
+    for (let i = 0; i < 2; i++) {
+      document.querySelector("[aria-label=Undo]").click();
+      await new Promise((done) => setTimeout(done, 20));
+    }
+  });
+  await p.waitForFunction(
+    () =>
+      document
+        .querySelector('aside [role=slider][aria-label="Shadow width"]')
+        .getAttribute("aria-valuenow") === "48",
+  );
+  await verified.waitFor();
+  assert.equal(await p.getByText(/Kept the last valid design/).count(), 0);
+  assert.equal(
+    await scale.locator("[role=slider]").getAttribute("aria-valuenow"),
+    "49",
+  );
+  assert.equal(
+    await p
+      .getByRole("button", { name: "Blue LED" })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await p.getByRole("button", { name: "Redo" }).click();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), between);
+  await verified.waitFor();
+  await p.getByRole("button", { name: "Redo" }).click();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), last);
+  await verified.waitFor();
+  // A change that fails right after two undos. The design and light on screen
+  // come back, and no step in between is lost.
+  const redLight = p.getByRole("button", { name: "Red LED" });
+  const isRed = () => redLight.getAttribute("aria-pressed");
+  await redLight.click();
+  await diameter.press("ArrowLeft");
+  await verified.waitFor();
+  const newest = await diameter.getAttribute("aria-valuenow");
+  assert.notEqual(newest, last);
+  await p.waitForTimeout(400);
+  await scale.locator("[role=slider]").evaluate(async (thumb) => {
+    for (let i = 0; i < 2; i++) {
+      document.querySelector("[aria-label=Undo]").click();
+      await new Promise((done) => setTimeout(done, 20));
+    }
+    for (const type of ["keydown", "keyup"])
+      thumb.dispatchEvent(
+        new KeyboardEvent(type, { key: "Home", bubbles: true }),
+      );
+  });
+  await p.getByText(/Kept the last valid design/).waitFor();
+  await p.waitForTimeout(400);
+  assert.equal(await diameter.getAttribute("aria-valuenow"), newest);
+  assert.equal(await isRed(), "true");
+  assert.ok(await p.getByRole("button", { name: "Redo" }).isDisabled());
+  await p.getByRole("button", { name: "Undo" }).click();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), last);
+  assert.equal(await isRed(), "true");
+  await p.getByRole("button", { name: "Undo" }).click();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), last);
+  assert.equal(await isRed(), "false");
+  await verified.waitFor();
+  // More clicks while a failing change is being checked. Picking the color that
+  // is already on changes nothing, and redo survives all of it.
+  const quickly = (undos, ...actions) =>
+    p.evaluate(
+      async ([undos, actions]) => {
+        const wait = () => new Promise((done) => setTimeout(done, 20));
+        for (let i = 0; i < undos; i++) {
+          document.querySelector("[aria-label=Undo]").click();
+          await wait();
+        }
+        for (const [name, key] of actions) {
+          const el = document.querySelector(
+            key
+              ? `aside [role=slider][aria-label="${name}"]`
+              : `[aria-label="${name}"]`,
+          );
+          if (key)
+            for (const type of ["keydown", "keyup"])
+              el.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true }));
+          else el.click();
+          await wait();
+        }
+      },
+      [undos, actions],
+    );
+  const rejected = async () => {
+    await p.getByText(/Kept the last valid design/).waitFor();
+    await p.waitForTimeout(400);
+  };
+  const redoButton = p.getByRole("button", { name: "Redo" });
+  await quickly(
+    0,
+    ["Image scale", "Home"],
+    ["Green LED"],
+    ["Shadow width", "ArrowRight"],
+  );
+  await rejected();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), last);
+  assert.equal(await isRed(), "false");
+  await redoButton.click();
+  assert.equal(await isRed(), "true");
+  await redoButton.click();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), newest);
+  await verified.waitFor();
+  // Two changes after an undo that also changed the light. All of it returns.
+  await quickly(2, ["Shadow width", "ArrowRight"], ["Image scale", "Home"]);
+  await rejected();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), newest);
+  assert.equal(await isRed(), "true");
+  assert.ok(await redoButton.isDisabled());
+  // A light picked meanwhile is a choice of its own, so it stays.
+  await quickly(2, ["Aqua LED"], ["Image scale", "Home"]);
+  await rejected();
+  assert.equal(await diameter.getAttribute("aria-valuenow"), newest);
+  assert.equal(await aqua.getAttribute("aria-pressed"), "true");
+  await p.getByRole("button", { name: "Undo" }).click();
+  assert.equal(await isRed(), "true");
+  assert.equal(await diameter.getAttribute("aria-valuenow"), newest);
   // A square silhouette that runs off its edge fills the circle right away.
   await upload.setInputFiles("public/art/loki.png");
   await p.locator(".cropDialog output", { hasText: "100%" }).waitFor();
@@ -579,7 +792,7 @@ try {
   await generate.click();
   await verified.waitFor();
   assert.equal(await p.locator(".source b").innerText(), "logo.svg");
-  await p.getByText("Edit crop").click();
+  await p.getByRole("button", { name: "Edit crop" }).click();
   await p.locator(".cropStage.transparent").waitFor();
   assert.equal(await removeBackground.getAttribute("aria-checked"), "true");
   assert.deepEqual(await sourceAlpha(), [0, 255]);

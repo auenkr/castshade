@@ -5,6 +5,7 @@ import { facts } from "../facts";
 import { picture } from "../seo";
 import { Grid, Shadow } from "./Shadow";
 import { Page } from "./Page";
+import { PickImage } from "./PickImage";
 import { questions } from "./questions";
 
 const pick = (...ids: string[]) => ids.map((id) => findDesign(id)!);
@@ -29,16 +30,19 @@ export function Home() {
           <h1>Turn any image into a shadow lamp</h1>
           <p>
             Add a picture and see the shadow it will throw on your wall. Then
-            download the parts, print them and click them together. It is free
-            and runs in your browser.
+            download the parts, print them and click them together.
           </p>
-          <p className="actions">
-            <Link to="/editor" className="button">
-              Make your lamp
-            </Link>
+          <div className="actions">
+            <PickImage />
             <Link to="/catalog" className="button quiet">
               Browse {designs.length} designs
             </Link>
+          </div>
+          <p className="note">
+            <span className="withMouse">
+              You can also drop or paste a picture anywhere on this page.{" "}
+            </span>
+            It is free, and your picture never leaves your device.
           </p>
         </div>
         <div className="lamp">
@@ -73,7 +77,63 @@ export function Home() {
 
       <section className="wide">
         <div className="lead">
-          <h2>Famous shadows to start from</h2>
+          <h2>What is a shadow lamp?</h2>
+          <p>
+            A small box with one LED inside. Light leaves through cuts in its
+            four sides and draws a picture on the wall around it.
+          </p>
+        </div>
+        <ol className="steps">
+          <li>
+            <img
+              className="sheet"
+              src="/art/dragon.png"
+              width={1000}
+              height={1000}
+              loading="lazy"
+              alt="A black dragon silhouette on white"
+            />
+            <h3>Add a picture</h3>
+            <p>
+              Position it in the light circle. The editor can remove the
+              background for you.
+            </p>
+          </li>
+          <li>
+            <img
+              src="/box-parts.webp"
+              width={1200}
+              height={780}
+              loading="lazy"
+              alt="The shadow lamp taken apart: wall plate, four cut-out sides and the front cover with its LED post"
+            />
+            <h3>Print six parts</h3>
+            <p>
+              Use one matte black filament. Wire the LED, then click the box
+              together.
+            </p>
+          </li>
+          <li>
+            <img
+              className="disc"
+              src="/catalog/dragon.webp"
+              width={1000}
+              height={1000}
+              loading="lazy"
+              alt="The same dragon as a simulated shadow in red light"
+            />
+            <h3>Hang it and switch it on</h3>
+            <p>
+              A dark room and a plain, light-colored wall give the clearest
+              shadow.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section className="wide">
+        <div className="lead">
+          <h2>Start from a ready-made design</h2>
           <p>
             Open one in the editor, change it and export it.{" "}
             <Link to="/catalog">See the whole catalog</Link>
@@ -83,56 +143,8 @@ export function Home() {
       </section>
 
       <section>
-        <h2>What is a shadow lamp?</h2>
+        <h2>What you will build</h2>
         <div>
-          <p>
-            A shadow lamp blocks part of its own light, so that a picture
-            appears on the wall. In Castshade’s design, one small LED sits
-            inside the front cover and shines back at the wall. The light leaves
-            through cuts in the four sides and draws the picture around the box.
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <h2>How to make a shadow lamp from an image</h2>
-        <div>
-          <ol>
-            <li>
-              Drop, paste or choose an image. You can remove its background.
-            </li>
-            <li>Position the picture in the circle and set the threshold.</li>
-            <li>
-              Check the shadow on the wall. Castshade works out the best place
-              for the LED.
-            </li>
-            <li>Download the ZIP with six STL files and the instructions.</li>
-            <li>
-              Print the parts in matte black, wire the LED and click the box
-              together.
-            </li>
-          </ol>
-          <p>
-            <Link to="/editor">Open the editor</Link>
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <h2>The box clicks together without screws</h2>
-        <div>
-          <figure>
-            <img
-              src="/box-parts.webp"
-              width={1200}
-              height={780}
-              loading="lazy"
-              alt="The shadow lamp taken apart: wall plate, four cut-out sides and the front cover with its LED post"
-            />
-            <figcaption>
-              The six printed parts, from the editor’s 3D view.
-            </figcaption>
-          </figure>
           <table>
             <tbody>
               <tr>
@@ -147,7 +159,10 @@ export function Home() {
               </tr>
               <tr>
                 <th scope="row">Printed parts</th>
-                <td>A wall plate, a front cover and four sides</td>
+                <td>
+                  A wall plate, a front cover and four sides, which click
+                  together without screws
+                </td>
               </tr>
               <tr>
                 <th scope="row">LED</th>
@@ -173,60 +188,40 @@ export function Home() {
       </section>
 
       <section>
-        <h2>Which images work best?</h2>
-        <div>
+        <h2>Getting a good result</h2>
+        <div className="tips">
+          <h3>Pick a bold picture</h3>
           <p>
-            Bold silhouettes with clear gaps work best. Very thin lines, tiny
-            details and low-contrast photos can get lost. The box hides a square
-            of up to {facts.hidden} cm in the middle of the shadow, so keep
-            faces away from the center.
+            Silhouettes with clear gaps work best. Thin lines, tiny details and
+            low-contrast photos can get lost. The box hides a square of up to{" "}
+            {facts.hidden} cm in the middle, so keep faces away from the center.
           </p>
-        </div>
-      </section>
-
-      <section>
-        <h2>Will the print match the preview?</h2>
-        <div>
+          <h3>Test the fit first</h3>
           <p>
-            The preview is calculated from the same parts that you print,
-            including their support bridges and the wires. We also traced light
-            through the exported files of two example designs. The shadow
-            covered 96% and 98% of the same area as the preview.
+            Print the wall plate and one side before the rest. Use a 0.4 mm
+            nozzle, 0.08 mm layers and solid fill.
           </p>
+          <h3>Expect small differences</h3>
           <p>
-            These are calculations, not measurements of a printed lamp. Print
-            quality, the LED and its position will change the result.
+            The preview is calculated from the same parts that you print. When
+            we traced light through the exported files of two designs, the
+            shadow covered 96% and 98% of the same area. These are calculations,
+            not measurements of a printed lamp. Print quality and the LED will
+            change the result.
           </p>
-        </div>
-      </section>
-
-      <section>
-        <h2>Printing tips</h2>
-        <div>
-          <ul>
-            <li>
-              Print all six parts in matte black. The front picture glows
-              through cutouts, so it needs no second filament or paper.
-            </li>
-            <li>Use a 0.4 mm nozzle, 0.08 mm layers and solid fill.</li>
-            <li>Print the wall plate and one side first to test the fit.</li>
-            <li>
-              Hang the lamp in a dark room, on a plain, light-colored wall.
-            </li>
-          </ul>
         </div>
       </section>
 
       <section>
         <h2>Common questions</h2>
-        <dl>
+        <div className="questions">
           {questions.map(([question, answer]) => (
-            <div key={question}>
-              <dt>{question}</dt>
-              <dd>{answer}</dd>
-            </div>
+            <details key={question}>
+              <summary>{question}</summary>
+              <p>{answer}</p>
+            </details>
           ))}
-        </dl>
+        </div>
       </section>
     </Page>
   );

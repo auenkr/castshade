@@ -361,3 +361,10 @@ export const designs: Design[] = [
 export const findDesign = (id?: string) => designs.find((d) => d.id === id);
 export const creditURL = (page: number) =>
   "https://openclipart.org/detail/" + page;
+// Reads the catalog filter from a page address.
+export function groupIn(search: Record<string, unknown>): {
+  group?: Design["group"];
+} {
+  const group = groups.find((name) => name === search.group);
+  return group ? { group } : {};
+}

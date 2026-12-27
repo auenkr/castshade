@@ -9,7 +9,7 @@
     "catalog": "node scripts/catalog.mjs",
     "frame": "node scripts/frame.ts && prettier --write src/editor/frame.ts",
     "test": "node --test tests/*.test.ts",
-    "test:browser": "pnpm build && node tests/smoke.mjs && node tests/pages.mjs"
+    "test:browser": "pnpm build && node tests/smoke.mjs && node tests/recovery.mjs && node tests/loading.mjs && node tests/pages.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",

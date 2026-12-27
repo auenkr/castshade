@@ -12,6 +12,8 @@ import { Slider } from "../components/ui/slider";
 import {
   prepare,
   sourceFor,
+  subjectSettings,
+  type Mode,
   type Settings,
   type Artwork,
   type Prepared,
@@ -24,9 +26,7 @@ import { wallRGB, spread } from "./lighting";
 import { excludedWidth } from "./simulator";
 
 const cutoutSettings: Settings = {
-  mode: "subject",
-  threshold: 50,
-  inverse: false,
+  ...subjectSettings,
   removeBackground: true,
 };
 
@@ -89,24 +89,40 @@ export function drawSimulation(
   canvas.style.filter = "none";
   canvas.getContext("2d")!.putImageData(new ImageData(pixels, N, N), 0, 0);
 }
+// The settings last used for a picture: in each mode, and with and without its
+// background. Switching back brings them back.
+export type Memory = Record<string, Settings>;
 type Props = {
+  memory?: Memory;
   file: Source;
   initial: Crop;
+  // What Reset crop returns to, if not the settings suggested for the picture.
+  preset?: { crop: Crop; settings: Settings };
   diameter: number;
   initialHeight: number;
   onCancel: () => void;
   led: string;
   previous?: Prepared;
   current?: Settings;
-  onApply: (crop: Crop, prepared: Prepared, settings: Settings) => void;
+  onApply: (
+    crop: Crop,
+    prepared: Prepared,
+    settings: Settings,
+    memory: Memory,
+  ) => void;
+  // Tells whether anything differs from what the dialog opened with.
+  onEdit: (edited: boolean) => void;
 };
 export function CropDialog({
   file,
   initial,
+  preset,
   diameter,
   initialHeight,
   onCancel,
   onApply,
+  onEdit,
+  memory,
   led,
   previous,
   current,
@@ -114,14 +130,77 @@ export function CropDialog({
   const [height, setHeight] = useState(initialHeight);
   const [crop, set] = useState(initial);
   const [art, setArt] = useState(previous);
+  const [decoded, setDecoded] = useState<HTMLImageElement>();
   const [settings, adjust] = useState<Settings>(
     current ?? { mode: "tones", threshold: 50, inverse: false },
   );
   const [early, setEarly] = useState<{ image: Artwork; settings: Settings }>();
-  const originalSettings = useRef<Settings | undefined>(
-    current?.removeBackground ? undefined : current,
-  );
   const removed = !!settings.removeBackground;
+  const used = useRef<Memory>({ ...memory });
+  function remember() {
+    used.current[settings.mode + removed] = settings;
+    used.current[String(removed)] = settings;
+  }
+  // The remembered settings besides those in use, in a form to compare.
+  function unused(memory: Memory) {
+    return Object.entries(memory)
+      .filter(
+        ([key]) => key !== settings.mode + removed && key !== `${removed}`,
+      )
+      .map(([key, s]) => [key, s.mode, s.threshold, s.inverse].join())
+      .sort()
+      .join(" ");
+  }
+  // What the dialog suggests in each mode, and on each side of the background
+  // switch, when it remembers nothing.
+  function suggestions(art: Prepared): Memory {
+    return {
+      subjecttrue: cutoutSettings,
+      subjectfalse: subjectSettings,
+      tonestrue: { ...art.tones, removeBackground: true },
+      tonesfalse: art.tones,
+      true: cutoutSettings,
+      false: preset?.settings ?? art.suggested,
+    };
+  }
+  function choose(mode: Mode) {
+    if (!art) return;
+    // A mode picked by hand stays, even if it turns out not to work.
+    tryAlternative.current = false;
+    if (settings.mode === mode) return;
+    remember();
+    const key = mode + removed;
+    adjust(used.current[key] ?? suggestions(art)[key]);
+  }
+  // Only what differs from the suggestions is worth keeping.
+  function changed(art: Prepared) {
+    const usual = suggestions(art);
+    return Object.fromEntries(
+      Object.entries(used.current).filter(
+        ([key, s]) =>
+          s.mode !== usual[key].mode ||
+          s.threshold !== usual[key].threshold ||
+          s.inverse !== usual[key].inverse,
+      ),
+    );
+  }
+  const [opened] = useState({ crop: initial, settings: current });
+  const edited =
+    crop.x !== opened.crop.x ||
+    crop.y !== opened.crop.y ||
+    crop.size !== opened.crop.size ||
+    (!!opened.settings &&
+      (settings.mode !== opened.settings.mode ||
+        settings.threshold !== opened.settings.threshold ||
+        settings.inverse !== opened.settings.inverse ||
+        removed !== !!opened.settings.removeBackground)) ||
+    // Something was set in a mode that is not showing now.
+    (!!art && unused(changed(art)) !== unused(memory ?? {}));
+  useEffect(() => onEdit(edited), [edited]);
+  // Where the image went after an arrow key, for those who cannot see it.
+  const [position, announce] = useState("");
+  // A silhouette is one solid shape, so there are no shades to choose from.
+  const solid = settings.mode === "subject" && (removed || !!art?.transparent);
   const [problem, fail] = useState("");
   const [busy, working] = useState(true);
   const [bridges, report] = useState<number>();
@@ -133,22 +212,39 @@ export function CropDialog({
   const area = Math.PI * (diameter / 2) ** 2 - hidden ** 2;
   const tryAlternative = useRef(!current);
   const size = N;
-  useEffect(() => {
+  // Closed before it leaves the page, or the focus would not return to the
+  // button that opened it.
+  useLayoutEffect(() => {
     const el = dialog.current!;
     el.showModal();
+    return () => el.close();
+  }, []);
+  useEffect(() => {
     let live = true;
     const im = new Image();
+    // The picture of a design is downloaded, which can hang without failing. If
+    // it does arrive later, it is still used.
+    const timer = preset && !previous ? setTimeout(invalid, 20000) : undefined;
     function invalid() {
+      clearTimeout(timer);
       if (live) {
-        fail("Cannot read this image. Try a PNG or JPEG.");
+        fail(
+          preset
+            ? "The picture of this design did not load. Close this and try again."
+            : "Cannot read this image. Try a PNG or JPEG.",
+        );
         working(false);
       }
     }
     if (!previous) {
       im.onload = async () => {
+        clearTimeout(timer);
         if (!im.naturalWidth || !im.naturalHeight) return invalid();
+        // It may have been given up already.
+        fail("");
+        working(true);
         try {
-          drawCrop(canvas.current!, im, initial);
+          setDecoded(im);
           const result = await prepare(im, (image, settings) => {
             if (live) setEarly({ image, settings });
           });
@@ -167,10 +263,18 @@ export function CropDialog({
     }
     return () => {
       live = false;
+      clearTimeout(timer);
       im.onload = im.onerror = null;
-      el.close();
     };
   }, [file]);
+  useLayoutEffect(() => {
+    const shown = art
+      ? removed && art.cutout
+        ? art.cutout.image
+        : art.original
+      : decoded;
+    if (shown) drawCrop(canvas.current!, shown, crop);
+  }, [art, decoded, crop, removed]);
   useLayoutEffect(() => {
     const source = art ? sourceFor(art, settings) : early?.image;
     const config = art ? settings : early?.settings;
@@ -187,60 +291,61 @@ export function CropDialog({
   }, [art, early, crop, settings, diameter]);
   useEffect(() => {
     if (!art) return;
-    drawCrop(
-      canvas.current!,
-      removed && art.cutout ? art.cutout.image : art.original,
-      crop,
-    );
     working(true);
     fail("");
     let worker: Worker | undefined;
+    function broken() {
+      worker?.terminate();
+      working(false);
+      fail("Could not create a preview. Try another image.");
+    }
     const timer = setTimeout(() => {
-      const c = document.createElement("canvas");
-      c.width = c.height = N;
-      const pixels = drawCrop(c, sourceFor(art, settings), crop).getImageData(
-        0,
-        0,
-        N,
-        N,
-      ).data;
-      worker = new Draft();
-      worker.onerror = () => {
-        working(false);
-        fail("Could not create a preview. Try another image.");
-      };
-      worker.onmessage = ({ data }) => {
-        if (data.stage) return;
-        worker?.terminate();
-        if (
-          tryAlternative.current &&
-          data.error &&
-          settings.mode === "subject"
-        ) {
+      try {
+        const c = document.createElement("canvas");
+        c.width = c.height = N;
+        const pixels = drawCrop(c, sourceFor(art, settings), crop).getImageData(
+          0,
+          0,
+          N,
+          N,
+        ).data;
+        worker = new Draft();
+        worker.onerror = broken;
+        worker.onmessage = ({ data }) => {
+          if (data.stage) return;
+          worker?.terminate();
+          if (
+            tryAlternative.current &&
+            data.error &&
+            settings.mode === "subject"
+          ) {
+            tryAlternative.current = false;
+            adjust(art.tones);
+            return;
+          }
           tryAlternative.current = false;
-          adjust(art.tones);
-          return;
-        }
-        tryAlternative.current = false;
-        working(false);
-        if (data.error) {
-          fail(data.error);
-          return;
-        }
-        drawSimulation(preview.current!, data.preview);
-        setHeight(data.height);
-        report(data.bridges);
-      };
-      worker.postMessage(
-        {
-          pixels,
-          diameter: diameter * 10,
-          threshold: settings.threshold * 2.55,
-          invert: settings.inverse,
-          previewOnly: true,
-        },
-        [pixels.buffer],
-      );
+          working(false);
+          if (data.error) {
+            fail(data.error);
+            return;
+          }
+          drawSimulation(preview.current!, data.preview);
+          setHeight(data.height);
+          report(data.bridges);
+        };
+        worker.postMessage(
+          {
+            pixels,
+            diameter: diameter * 10,
+            threshold: settings.threshold * 2.55,
+            invert: settings.inverse,
+            previewOnly: true,
+          },
+          [pixels.buffer],
+        );
+      } catch {
+        broken();
+      }
     }, 90);
     return () => {
       clearTimeout(timer);
@@ -269,18 +374,18 @@ export function CropDialog({
       }}
       aria-labelledby="crop-title"
     >
-      <h2 id="crop-title">
-        Preview your shadow
+      <div className="titleBar">
+        <h2 id="crop-title">Preview your shadow</h2>
         <button aria-label="Cancel crop" onClick={onCancel}>
           <X />
         </button>
-      </h2>
+      </div>
       <div className="cropLayout">
         <div className="cropColumn">
           <div className="row mb-2">
             <b>Source image</b>
-            <span className="flex items-center gap-1">
-              <Move /> Drag to position
+            <span id="crop-keys" className="flex items-center gap-1">
+              <Move /> Drag or use arrow keys
             </span>
           </div>
           <div
@@ -290,7 +395,9 @@ export function CropDialog({
                 : "cropStage"
             }
             tabIndex={0}
-            aria-label="Position image using arrow keys or drag"
+            role="application"
+            aria-label="Image position"
+            aria-describedby="crop-keys"
             style={
               { "--hidden": (hidden / diameter) * 100 + "%" } as CSSProperties
             }
@@ -320,7 +427,14 @@ export function CropDialog({
               const v = dirs[e.key];
               if (v) {
                 e.preventDefault();
-                move(crop.x + v[0] * 0.01, crop.y + v[1] * 0.01);
+                const x = clamp(crop.x + v[0] * 0.01);
+                const y = clamp(crop.y + v[1] * 0.01);
+                move(x, y);
+                const side = (at: number, less: string, more: string) =>
+                  `${Math.abs(Math.round(at * 100))}% ${at < 0 ? less : more}${Math.abs(at) === 0.5 ? ", as far as it goes" : ""}`;
+                announce(
+                  `Image ${side(x, "left", "right")}, ${side(y, "up", "down")}`,
+                );
               }
             }}
           >
@@ -328,6 +442,9 @@ export function CropDialog({
             <div className="cropCircle" />
             <div className="cropCenter" />
           </div>
+          <p role="status" className="sr-only">
+            {position}
+          </p>
         </div>
         <div className="cropColumn">
           <div className="row mb-2">
@@ -376,11 +493,12 @@ export function CropDialog({
           disabled={!art?.cutout}
           onCheckedChange={(enabled) => {
             if (!art?.cutout) return;
-            tryAlternative.current = false;
-            if (enabled) {
-              originalSettings.current = settings;
-              adjust(cutoutSettings);
-            } else adjust(originalSettings.current ?? art.suggested);
+            remember();
+            tryAlternative.current = !enabled && !used.current.false;
+            adjust(
+              used.current[String(enabled)] ??
+                suggestions(art)[String(enabled)],
+            );
           }}
         />
       </div>
@@ -391,7 +509,8 @@ export function CropDialog({
             <output>{crop.size}%</output>
           </div>
           <Slider
-            aria-label="Crop scale"
+            aria-label="Image scale"
+            unit="%"
             min={20}
             max={300}
             value={[crop.size]}
@@ -411,19 +530,32 @@ export function CropDialog({
             <output>{settings.threshold}%</output>
           </div>
           <Slider
-            aria-label="Preview threshold"
+            aria-label="Threshold"
+            unit="%"
             min={1}
             max={99}
             value={[settings.threshold]}
+            disabled={!art || solid}
             onValueChange={([threshold]) => adjust({ ...settings, threshold })}
           />
+          {solid && (
+            <p className="cropHint">To use this, choose Contrast below.</p>
+          )}
         </div>
         <div className="row">
-          <div className="modes">
+          <SettingLabel
+            label="Shadow from"
+            help={
+              removed || art?.transparent
+                ? "Silhouette makes one solid shape from everything that is not transparent. Contrast keeps the light and dark details."
+                : undefined
+            }
+          />
+          <div className="modes" role="group" aria-label="Shadow from">
             {art && (art.subject || removed) && (
               <button
                 aria-pressed={settings.mode === "subject"}
-                onClick={() => adjust(removed ? cutoutSettings : art.suggested)}
+                onClick={() => choose("subject")}
               >
                 {removed || art.transparent ? "Silhouette" : "Subject"}
               </button>
@@ -431,29 +563,18 @@ export function CropDialog({
             <button
               aria-pressed={settings.mode === "tones"}
               disabled={!art}
-              onClick={() =>
-                art && adjust({ ...art.tones, removeBackground: removed })
-              }
+              onClick={() => choose("tones")}
             >
               Contrast
             </button>
           </div>
-          <button
-            className="flex items-center gap-1"
-            onClick={() => {
-              set({ ...initialCrop, size: art?.scale ?? initialCrop.size });
-              if (art) adjust(removed ? cutoutSettings : art.suggested);
-            }}
-          >
-            <RotateCcw />
-            Reset crop
-          </button>
         </div>
         <div className="row">
           <SettingLabel label="Invert shadow" />
           <Switch
-            aria-label="Invert preview"
+            aria-label="Invert shadow"
             checked={settings.inverse}
+            disabled={!art || (solid && !settings.inverse)}
             onCheckedChange={(inverse) => adjust({ ...settings, inverse })}
           />
         </div>
@@ -471,11 +592,36 @@ export function CropDialog({
             (bridges === 1 ? "" : "s") +
             "."}
       </p>
-      <div className="flex justify-end items-center gap-5 mt-5">
+      <div className="cropActions">
+        <button
+          className="flex items-center gap-1 mr-auto"
+          disabled={!art}
+          onClick={() => {
+            used.current = {};
+            if (preset) {
+              set(preset.crop);
+              adjust(preset.settings);
+              return;
+            }
+            if (!art) return;
+            // The suggestion may fail again, as it can for a new picture.
+            tryAlternative.current = !removed;
+            set({ ...initialCrop, size: art.scale });
+            adjust(removed ? cutoutSettings : art.suggested);
+          }}
+        >
+          <RotateCcw />
+          Reset crop
+        </button>
         <button onClick={onCancel}>Cancel</button>
         <Button
+          className="cropDone"
           disabled={busy || !!problem || !art}
-          onClick={() => art && onApply(crop, art, settings)}
+          onClick={() => {
+            if (!art) return;
+            remember();
+            onApply(crop, art, settings, changed(art));
+          }}
         >
           Generate shadow <ArrowRight />
         </Button>

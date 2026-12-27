@@ -34,7 +34,7 @@ async function work() {
   });
   for (let design; (design = queue.shift());) {
     await page.goto(base + "editor?design=" + design.id);
-    await page.getByText("Mesh verified").waitFor({ timeout: 90000 });
+    await page.getByText("Ready to download").waitFor({ timeout: 90000 });
     if (design.front) {
       const closeup = await page
         .locator(".cover img.glow")
@@ -88,7 +88,7 @@ async function work() {
 await Promise.all([work(), work()]);
 const page = await browser.newPage({ viewport: { width: 1526, height: 852 } });
 await page.goto(base + "editor?design=dragon");
-await page.getByText("Mesh verified").waitFor({ timeout: 90000 });
+await page.getByText("Ready to download").waitFor({ timeout: 90000 });
 await page.getByText("3D model").click();
 await page.getByText("Explode").click();
 for (let i = 0; i < 3; i++) await page.getByLabel("Zoom in").click();

@@ -20,6 +20,11 @@ export type Prepared = {
   transparent: boolean;
   scale: number; // image scale to start with, in percent
 };
+export const subjectSettings: Settings = {
+  mode: "subject",
+  threshold: 50,
+  inverse: false,
+};
 const size = 320;
 let detector: Worker | undefined;
 let id = 0;
@@ -104,7 +109,9 @@ export function suggest(pixels: Uint8ClampedArray) {
   let count = 0,
     left = 0,
     best = 0,
-    cut = 128;
+    cut = 128,
+    dark = 0,
+    bright = 0;
   for (let j = 0; j < 255; j++) {
     count += hist[j];
     left += hist[j] * j;
@@ -115,6 +122,8 @@ export function suggest(pixels: Uint8ClampedArray) {
     if (variance > best) {
       best = variance;
       cut = (lo + hi) / 2;
+      dark = lo;
+      bright = hi;
     }
   }
   const transparent = clear > width * width * 0.015 && total > 0;
@@ -124,7 +133,15 @@ export function suggest(pixels: Uint8ClampedArray) {
     inverse: transparent ? sum / total > cut : edges > 0 && edge / edges < cut,
   };
   const photo = hist.filter((n) => n > 8).length > 45;
-  return { transparent, tones, photo };
+  // Two-tone art has many shades along its smooth edges, but few pixels in them.
+  // Its details are cut by tone. Finding one subject would fill them in.
+  const between = hist.reduce(
+    (n, k, l) =>
+      Math.min(Math.abs(l - dark), Math.abs(l - bright)) > 32 ? n + k : n,
+    0,
+  );
+  const twoTone = bright - dark > 100 && between < 0.15 * total;
+  return { transparent, tones, photo, twoTone };
 }
 // A square silhouette that runs off its own edge should also run off the light.
 // Any margin would end it in a straight line.
@@ -181,7 +198,7 @@ export async function prepare(
   const ctx = small.getContext("2d")!;
   ctx.drawImage(original, 0, 0, size, size);
   const pixels = ctx.getImageData(0, 0, size, size).data;
-  const { tones, transparent, photo } = suggest(pixels);
+  const { tones, transparent, photo, twoTone } = suggest(pixels);
   let subject: HTMLCanvasElement | undefined;
   let cutout: Prepared["cutout"];
   if (transparent) {
@@ -214,10 +231,9 @@ export async function prepare(
       }
     }
   }
-  const suggested: Settings = subject
-    ? { mode: "subject", threshold: 50, inverse: false }
-    : tones;
-  const drawing = !photo && original.width === original.height;
+  const suggested =
+    subject && (transparent || !twoTone) ? subjectSettings : tones;
+  const drawing = (twoTone || !photo) && original.width === original.height;
   const scale = drawing ? startScale(pixels, tones) : 80;
   return { original, subject, suggested, tones, transparent, cutout, scale };
 }

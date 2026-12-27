@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { Mode } from "./analysis";
 
 const explanations = {
-  "Projection diameter":
+  "Shadow width":
     "Sets the width of the light circle on the wall. A wider circle makes the box look smaller, but the outer details get dimmer and softer. The preview zooms to fit.",
   "Image scale":
     "Zooms the artwork inside the same light circle. Zoom in to enlarge details and crop the edges. Zoom out to fit more, but the box may hide small details at the center.",
@@ -12,6 +12,8 @@ const explanations = {
     "Swaps light and shadow in the artwork. Try it for a bright subject on a dark background. Transparent areas still let light through, and the box still blocks the center.",
   "Front picture":
     "Cuts a picture into the black front. When the lamp is on, light from the same LED glows through the openings. Turn it off for a plain front.",
+  "Shadow from":
+    "Subject makes one solid shape from the main subject. Contrast keeps the light and dark details.",
   Threshold:
     "Sets the brightness cutoff. Raise it to include lighter shades in the shadow. Lower it to keep only darker details. Pure black and white stay unchanged.",
 };

@@ -30,7 +30,7 @@ The crop preview checks all six printable meshes and simulates their projection 
 
 **Automatic LED placement** compares distances from 60 to 90 mm in 6 mm steps in a local worker. It excludes distances that put the rim more than 80° off the LED’s axis. It samples rays through each panel pattern, including support bridges, and ranks the results by shadow overlap with a small bonus for sharper outer edges. It uses the highest-ranked design that passes mesh and projection checks. The preview, panel cuts, box depth and exported assembly instructions use that distance. Use the LED position in the assembly instructions for your particular print.
 
-**Projection diameter** sets the intended width of the light circle on that same wall. The default 73 cm circle is about 6 times the width of the 120 mm face. The editor supports 32–90 cm subject to projection checks. The preview automatically fits the circle to the screen. At 90 mm the central blocked square is about 13.6 cm across, so it occupies a larger fraction of a smaller projection. Changing these dimensions requires printing the updated parts.
+**Shadow width** sets the intended width of the light circle on that same wall. The default 73 cm circle is about 6 times the width of the 120 mm face. The editor supports 32–90 cm subject to projection checks. The preview automatically fits the circle to the screen. At 90 mm the central blocked square is about 13.6 cm across, so it occupies a larger fraction of a smaller projection. Changing these dimensions requires printing the updated parts.
 
 The editor limits the sliders when the entire light or dark region would be hidden. Each proposed setting must also pass mesh and simulated shadow checks. While checking, the editor shows a quick estimate and then a simulated preview before the final 4K render. If the change fails, the controls and exports return to the last verified design.
 
@@ -136,7 +136,7 @@ These are calculations. They do not cover a warped print, a different LED or the
 
 ## Validation and limits
 
-The displayed overlap uses the 800 × 800 analysis grid and is the intersection over union of the simulated and requested dark pixels in the usable area. Added bridges and lost detail reduce this score. The score measures the shape of the shadow under an ideal point light. It does not predict the actual contrast or sharpness of a real LED.
+The displayed match is a shadow overlap score. It uses the 800 × 800 analysis grid and is the intersection over union of the simulated and requested dark pixels in the usable area. Added bridges and lost detail reduce this score. The score measures the shape of the shadow under an ideal point light. It does not predict the actual contrast or sharpness of a real LED.
 
 The generator checks each mesh for connectivity, paired edges, nondegenerate faces and positive signed volume. Tests cover panel connectivity, directional accuracy, dimensional extremes, mounting alignment and 576 rays cast through reloaded STL geometry from an asymmetric test image. The simulator tests check three image and dimension combinations against the original thresholded pixels, including one inverted image. Negative controls rotate the panels and intentionally corrupt solid meshes. The offline browser test also compares all 16,777,216 softened shadow opacity values against the reloaded STL download after dragging a crop.
 

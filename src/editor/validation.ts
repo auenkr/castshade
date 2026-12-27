@@ -10,5 +10,5 @@ export function projectionIssue(error: unknown) {
     return "Too many separate details. Try a simpler crop or adjust the threshold.";
   if (text.startsWith("No openings"))
     return "These settings would block the light. Adjust the scale or threshold.";
-  return "These settings could not produce a valid box. Try a different scale or projection size.";
+  return "These settings could not produce a valid box. Try a different image scale or shadow width.";
 }

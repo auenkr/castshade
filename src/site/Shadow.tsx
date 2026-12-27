@@ -26,12 +26,23 @@ export function Shadow({
     />
   );
 }
-export function Grid({ designs }: { designs: Design[] }) {
+// `from` is the catalog filter in use, so that a design can link back to it.
+export function Grid({
+  designs,
+  from,
+}: {
+  designs: Design[];
+  from?: Design["group"];
+}) {
   return (
     <ul className="shadows">
       {designs.map((design) => (
         <li key={design.id}>
-          <Link to="/catalog/$id" params={{ id: design.id }}>
+          <Link
+            to="/catalog/$id"
+            params={{ id: design.id }}
+            search={from === design.group ? { group: from } : {}}
+          >
             <Shadow design={design} />
             {design.name}
           </Link>

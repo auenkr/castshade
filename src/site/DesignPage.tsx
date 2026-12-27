@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { creditURL, designs, lights, type Design } from "../catalog";
 import { facts } from "../facts";
@@ -7,10 +8,17 @@ import { results } from "./results";
 import { Grid, Shadow } from "./Shadow";
 import { Page } from "./Page";
 
-export function DesignPage({ design }: { design: Design }) {
+export function DesignPage({
+  design,
+  group,
+}: {
+  design: Design;
+  group?: Design["group"];
+}) {
   const [light, color] = lights[design.light];
   const result = results[design.id];
   const frontCredit = design.front && frontCredits[design.front];
+  const from = group === design.group ? group : undefined;
   const [closeup, setCloseup] = useState(false);
   const index = designs.indexOf(design);
   const others = [...designs.slice(index + 1), ...designs.slice(0, index)].sort(
@@ -21,7 +29,14 @@ export function DesignPage({ design }: { design: Design }) {
       <div className="hero design">
         <div>
           <p>
-            <Link to="/catalog">All designs</Link>
+            <Link
+              to="/catalog"
+              search={from ? { group: from } : {}}
+              className="back"
+            >
+              <ArrowLeft aria-hidden size={18} />
+              {from ?? "All designs"}
+            </Link>
           </p>
           <h1>{design.name} shadow lamp</h1>
           <p>{design.about}</p>
@@ -34,6 +49,34 @@ export function DesignPage({ design }: { design: Design }) {
               Open in the editor
             </Link>
           </p>
+        </div>
+        <div className="lamp">
+          {closeup && design.front ? (
+            <div className="frontDetail">
+              <img
+                width={800}
+                height={800}
+                src={`/catalog/${design.id}-front.webp`}
+                alt={`${design.name} illuminated front cover`}
+              />
+            </div>
+          ) : (
+            <div className="wallLight">
+              <Shadow design={design} eager />
+            </div>
+          )}
+          {design.front && (
+            <div className="filters" role="group" aria-label="Lamp view">
+              <button aria-pressed={!closeup} onClick={() => setCloseup(false)}>
+                Wall shadow
+              </button>
+              <button aria-pressed={closeup} onClick={() => setCloseup(true)}>
+                Front close-up
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="details">
           <table>
             <tbody>
               <tr>
@@ -65,7 +108,7 @@ export function DesignPage({ design }: { design: Design }) {
                     </td>
                   </tr>
                   <tr>
-                    <th scope="row">Shadow overlap</th>
+                    <th scope="row">Match</th>
                     <td>
                       {result.match}% with the source picture, in simulation
                     </td>
@@ -106,36 +149,10 @@ export function DesignPage({ design }: { design: Design }) {
             </p>
           )}
         </div>
-        <div className="lamp">
-          {closeup && design.front ? (
-            <div className="frontDetail">
-              <img
-                width={800}
-                height={800}
-                src={`/catalog/${design.id}-front.webp`}
-                alt={`${design.name} illuminated front cover`}
-              />
-            </div>
-          ) : (
-            <div className="wallLight">
-              <Shadow design={design} eager />
-            </div>
-          )}
-          {design.front && (
-            <div className="filters" role="group" aria-label="Lamp view">
-              <button aria-pressed={!closeup} onClick={() => setCloseup(false)}>
-                Wall shadow
-              </button>
-              <button aria-pressed={closeup} onClick={() => setCloseup(true)}>
-                Front close-up
-              </button>
-            </div>
-          )}
-        </div>
       </div>
       <section className="wide">
         <h2>More designs</h2>
-        <Grid designs={others.slice(0, 4)} />
+        <Grid from={from} designs={others.slice(0, 4)} />
       </section>
     </Page>
   );
