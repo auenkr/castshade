@@ -1,16 +1,16 @@
 # Castshade
 
-> Castshade is a free browser tool that turns an image into a 3D-printable shadow lamp. It previews the shadow on the wall and exports six STL files that click together into a small wall-mounted box.
+> Castshade is a free browser tool that turns an image into a 3D-printable shadow lamp. It previews the shadow on the wall and exports seven STL files that click together into a small wall-mounted box.
 
 - Input: any image that the browser can open, up to 32 MB. It can be chosen, dropped or pasted.
 - Privacy: images are processed in the browser and are not uploaded. No account is needed.
-- Output: a ZIP with six STL files in millimeters, assembly instructions and an SVG wall template. The shadow preview can be saved as a 4096 × 4096 PNG.
+- Output: a ZIP with seven STL files in millimeters, assembly instructions and an SVG wall template. The shadow preview can be saved as a 4096 × 4096 PNG.
 - Shadow size: 32 to 90 cm in diameter, depending on the image. The default is 73 cm.
 - Box size: 120 × 120 mm face, 71.4 to 101.4 mm deep. The box hides a square of up to about 14 cm in the middle of the shadow.
-- Parts: a wall plate, a front cover and four sides. They join with push-fit keys and latches. Two screws 64 mm apart hang the box on the wall.
-- Light: one 1.6 × 0.8 mm LED at 20 mA, in the color chosen in the editor. Green is Kingbright APT1608ZGC, white APT1608QWF/D, blue APT1608QBC/D, red APT1608SURCK and amber APT1608SYCK. It sits inside the front cover and faces the wall. Castshade chooses its distance from the wall, from 60 to 90 mm.
+- Parts: a wall plate, an LED arm, a front cover and four sides. They join with push-fit keys and latches. Two screws 64 mm apart hang the box on the wall.
+- Light: one 1.6 × 0.8 mm LED at 20 mA, in the color chosen in the editor. Green is Kingbright APT1608ZGC, white APT1608QWF/D, blue APT1608QBC/D, red APT1608SURCK and amber APT1608SYCK. It sits on a separate arm in the middle of the box and faces the wall. The arm clicks into any corner of the wall plate without glue, so it can be swapped or moved. Castshade picks the corner where the picture is darkest. In some pictures the arm still casts a thin line. Castshade chooses its distance from the wall, from 60 to 90 mm.
 - Front picture: every catalog design has its own cutouts in the black front cover. The same LED lights the picture and the wall. The picture is dim and suits a dark room. It needs no extra part or other filament. Switch Front picture off for a plain cover. Uploaded images use a plain cover.
-- Wiring: two thin wires run inside the box and exit behind the wall plate.
+- Wiring: the power comes in at the wall. Two thin insulated wires (30 AWG, up to 0.5 mm thick) run through a groove behind the wall plate, a hole beside the foot of the arm and a groove in the arm to the LED.
 - Printing: matte black filament, 0.4 mm nozzle, 0.08 mm layers, solid fill.
 - Best images: bold silhouettes with clear gaps. Thin lines and low-contrast photos can lose detail.
 - Accuracy: light traced through the exported files of two example designs matched 96% and 98% of the preview's shadow area. These are calculations, not measurements of a printed lamp.

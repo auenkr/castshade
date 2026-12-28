@@ -15,14 +15,8 @@ import {
   makePrintable,
   N,
 } from "../src/editor/geometry.ts";
-import { ledSpec } from "../src/editor/led.ts";
-import {
-  ledAssembly,
-  parts,
-  assembly,
-  archive,
-  wires,
-} from "../src/editor/model.ts";
+import { arm, cornerWay, corners, ledSpec } from "../src/editor/led.ts";
+import { ledAssembly, parts, assembly, archive } from "../src/editor/model.ts";
 const white = new Uint8ClampedArray(N * N * 4).fill(255);
 test("reject uniform art, hidden art and dimensions outside the calibrated range", () => {
   for (const invert of [true, false])
@@ -92,12 +86,12 @@ test("direction, scale and supported extremes", () => {
       assert.equal(lit(d, 0.16 * diameter, 0.25 * diameter), true);
       assert.equal(lit(d, 0.25 * diameter, -0.12 * diameter), false);
       assert.equal(lit(d, 0.25 * diameter, 0.12 * diameter), true);
-      const objects = assembly(parts(d), height, false);
+      const objects = assembly(parts(d), height, false, "bottom left");
       const bounds = objects.map((obj) => new T.Box3().setFromObject(obj));
       const near = (v: number, w: number) => assert.ok(Math.abs(v - w) < 1e-4);
       near(bounds[1].min.z, lid(height) - joint.rimHeight);
       near(bounds[1].max.z, lid(height) + plate);
-      for (const box of bounds.slice(2)) {
+      for (const box of bounds.slice(2, 6)) {
         near(box.min.z, plate + joint.end);
         near(box.max.z, lid(height) - joint.end);
         assert.ok(box.min.x >= -outer - 0.0001 && box.max.y <= outer + 0.0001);
@@ -108,7 +102,7 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
   const d = design(art, 128, false, 72, 480);
   const items = parts(d);
   const files = unzipSync(archive(items, ""));
-  assert.equal(Object.keys(files).length, 8);
+  assert.equal(Object.keys(files).length, 9);
   const template = new TextDecoder().decode(files["Wall template.svg"]);
   assert.match(template, /width="140mm" height="160mm"/);
   assert.match(template, /translate\(-32 0\)/);
@@ -117,7 +111,7 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
     obj.geometry = new STLLoader().parse(
       new Uint8Array(files[obj.name + ".stl"]).buffer,
     );
-  const objects = assembly(items, d.height, false);
+  const objects = assembly(items, d.height, false, "top left");
   const predicted = simulate(objects, d.height, d.diameter);
   const ray = new T.Raycaster();
   ray.ray.origin.set(0, 0, d.height);
@@ -143,7 +137,7 @@ test("ray tracing exported STLs agrees with wall preview through all four sides"
   assert.equal(count, 576);
 });
 
-import { simulate, compare } from "../src/editor/simulator.ts";
+import { simulate, compare, darkCorner } from "../src/editor/simulator.ts";
 import {
   mergeGeometries,
   mergeVertices,
@@ -189,7 +183,12 @@ test("reloaded STL shadows reproduce the selected pixels and detect a rotated as
       validateMesh(mergeVertices(g));
       obj.geometry = g;
     }
-    const built = assembly(items, height, false);
+    // As in the app, the arm stands where its shadow shows least.
+    const sides = assembly(items, height, false, "bottom left").slice(0, 6);
+    const bare = simulate(sides, height, diameter);
+    const { corner } = darkCorner(bare, height, diameter);
+    const alone = compare(bare, art, 128, invert, height, diameter);
+    const built = assembly(items, height, false, corner);
     const mask = simulate(built, height, diameter);
     const { overlap, recall } = compare(
       mask,
@@ -200,16 +199,19 @@ test("reloaded STL shadows reproduce the selected pixels and detect a rotated as
       diameter,
     );
     t.diagnostic(
-      `${height} mm, Ø${diameter} mm, invert=${invert}, IoU=${overlap.toFixed(3)}, recall=${recall.toFixed(3)}`,
+      `${height} mm, Ø${diameter} mm, invert=${invert}, IoU=${overlap.toFixed(3)} (${alone.overlap.toFixed(3)} without the arm), recall=${recall.toFixed(3)}`,
     );
     // Braces cost thin artwork like this more than a solid figure.
-    assert.ok(overlap > 0.65);
+    assert.ok(alone.overlap > 0.65);
+    // So does the arm, by a few percent of this small dark area.
+    assert.ok(alone.overlap - overlap < 0.05);
     assert.ok(recall > 0.93);
     if (!invert) {
       const rotated = assembly(
-        [...items.slice(0, 2), items[3], items[4], items[5], items[2]],
+        [0, 1, 3, 4, 5, 2, 6].map((i) => items[i]),
         height,
         false,
+        corner,
       );
       const wrong = compare(
         simulate(rotated, height, diameter),
@@ -259,9 +261,9 @@ test("mesh diagnostics do not leak triangle numbers into the editor", () => {
   assert.match(msg, /scale/);
 });
 
-test("compact box fits the projected circle and keeps the post out of the aperture", () => {
+test("compact box fits the projected circle and keeps all but the arm out of the light", () => {
   const d = design(art, 128, false, 72, 750);
-  const components = assembly(parts(d), 72, false);
+  const components = assembly(parts(d), 72, false, corners[0]);
   const bounds = new T.Box3();
   components.forEach((o) => bounds.expandByObject(o));
   const size = bounds.getSize(new T.Vector3());
@@ -269,76 +271,61 @@ test("compact box fits the projected circle and keeps the post out of the apertu
   assert.ok(Math.abs(size.y - 120) < 1e-4);
   assert.ok(Math.abs(size.z - 83.4) < 1e-4);
   assert.ok(Math.abs(size.x / d.diameter - 0.16) < 1e-6);
-  const electronics = ledAssembly(d.height, "#fff", "left");
+  const electronics = ledAssembly(d.height, "#fff", corners[0]);
   const lens = new T.Box3().setFromObject(electronics.getObjectByName("LED")!);
   const board = new T.Box3().setFromObject(
     electronics.getObjectByName("Carrier")!,
   );
   const front = d.height - ledSpec.lightCenter;
   assert.ok(Math.abs(lens.min.z - front) < 1e-9);
-  // The carrier rests on the end of the post, around its bore.
-  for (const [x, clear] of [
-    [3.2, 0],
-    [2, 9.45],
-  ]) {
-    const ray = new T.Raycaster(
-      new T.Vector3(x, -0.5, board.max.z - 1),
+  // The carrier rests on the pad of the arm, around the hole for its contacts.
+  // Behind the pad, the tab ends just short of the cover.
+  const way = cornerWay(corners[0]).map((v) => v * Math.SQRT1_2);
+  const up = (u: number, w: number, z: number, part: number) =>
+    new T.Raycaster(
+      new T.Vector3(way[0] * u - way[1] * w, way[1] * u + way[0] * w, z),
       new T.Vector3(0, 0, 1),
-    );
-    const hit = ray.intersectObject(components[1], false)[0];
-    assert.ok(
-      Math.abs(hit.distance - 1 - (clear && lid(d.height) - board.max.z)) <
-        1e-4,
-    );
-  }
-  // Measure the printed recess from the wall, both on and off the cable path.
-  for (const [x, y, depth] of [
-    [0, 0, 1.2],
-    [15, -15, 1.2],
-    [-15, -15, 1.2],
-    [15.8, -15, 0],
-    [15, 15, 0],
-    [0, 20, 0],
-  ]) {
-    const ray = new T.Raycaster(new T.Vector3(x, y, 0), new T.Vector3(0, 0, 1));
-    const hit = ray.intersectObject(components[1], false)[0];
-    assert.ok(Math.abs(hit.distance - lid(d.height) - depth) < 1e-4);
-  }
-  // Hold the wall plate and panels fixed, then add the complete light module.
-  const withoutMount = simulate(
-    [components[0], ...components.slice(2)],
-    d.height,
-    d.diameter,
-  );
-  const withMount = simulate(
-    [
-      ...components,
-      ...electronics.children.filter(
-        (m): m is T.Mesh => m instanceof T.Mesh && m.name !== "Wire",
-      ),
-    ],
-    d.height,
-    d.diameter,
-  );
-  assert.deepEqual(withMount, withoutMount);
-  // Only the thin line along the chosen corner may differ with the wires in.
-  for (const [corner, side] of [
-    ["left", -1],
-    ["right", 1],
-  ] as const) {
-    const withWires = simulate(
-      [...components, ...wires(d.height, corner)],
+    ).intersectObject(components[part], false)[0].point.z;
+  const seat = board.max.z;
+  assert.ok(Math.abs(up(0, 3.6, seat - 0.5, 6) - seat) < 1e-4);
+  assert.ok(Math.abs(up(4, 0.7, seat - 0.5, 6) - seat) < 1e-4);
+  assert.ok(Math.abs(up(0, 0, seat - 0.5, 6) - seat - arm.bore) < 1e-4);
+  const end = seat + arm.depth + arm.tab.length;
+  assert.ok(Math.abs(up(0.2, 0.3, end + 0.01, 1) - lid(d.height)) < 1e-4);
+  assert.ok(lid(d.height) - end > 0.2);
+  // Only the arm may stand in the light: with the front cover, the LED and its
+  // wires in place, the shadow stays the same in every corner.
+  const shell = [components[0], ...components.slice(2, 6)];
+  const bare = simulate(shell, d.height, d.diameter);
+  for (const corner of corners) {
+    const leg = assembly(parts(d), 72, false, corner)[6];
+    const shadow = simulate([...shell, leg], d.height, d.diameter);
+    const complete = simulate(
+      [
+        ...shell,
+        components[1],
+        leg,
+        ...ledAssembly(d.height, "#fff", corner).children.filter(
+          (m) => m instanceof T.Mesh,
+        ),
+      ],
       d.height,
       d.diameter,
     );
-    let line = 0;
-    withWires.forEach((v, i) => {
-      if (v === withoutMount[i]) return;
-      line++;
+    assert.deepEqual(complete, shadow);
+    // The arm darkens one narrow wedge toward its corner and nothing else.
+    const [sx, sy] = cornerWay(corner);
+    let stripe = 0;
+    shadow.forEach((v, i) => {
+      if (v === bare[i]) return;
+      stripe++;
       const x = (i % N) + 0.5 - N / 2,
-        y = Math.floor(i / N) + 0.5 - N / 2;
-      assert.ok(Math.abs(side * x - y) < 6 && y > 0);
+        y = N / 2 - Math.floor(i / N) - 0.5;
+      const along = (sx * x + sy * y) * Math.SQRT1_2,
+        across = (sx * y - sy * x) * Math.SQRT1_2;
+      assert.ok(along > 0);
+      assert.ok(Math.abs(across) < along * (arm.width / 2 / arm.near) + 1);
     });
-    assert.ok(line > 100);
+    assert.ok(stripe > 100);
   }
 });

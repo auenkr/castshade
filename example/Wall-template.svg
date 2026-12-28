@@ -11,9 +11,9 @@
       <g transform="translate(-32 0)" fill="none" stroke="#111" stroke-width=".25"><circle r="2"/><path d="M-4 0h8M0 -4v8"/></g><g transform="translate(32 0)" fill="none" stroke="#111" stroke-width=".25"><circle r="2"/><path d="M-4 0h8M0 -4v8"/></g>
       <text y="12" font-size="3.1">Level and mark both centers</text>
       <text y="19" font-size="2.8">Leave room above to lift off the box</text>
-      <path d="M-60 54.34h120m0 2.2h-120" fill="none" stroke="#777" stroke-width=".2"/>
-      <text y="56.24" font-size="2">wire groove</text>
-      <text y="51.44" font-size="2.8">To hide the wires, drill up to Ø6 on this groove</text>
+      <path d="M-60 -51.42h120m0 3h-120" fill="none" stroke="#777" stroke-width=".2"/><text y="-49.12" font-size="2">wire groove</text>
+      <path d="M-60 48.42h120m0 3h-120" fill="none" stroke="#777" stroke-width=".2"/><text y="50.72" font-size="2">wire groove</text>
+      <text y="45.92" font-size="2.8">To hide the wires, drill up to Ø6 on the groove that you use</text>
     </g>
     <path d="M60 146v4m0 -2h20m0 -2v4" fill="none" stroke="#111" stroke-width=".3"/>
     <text x="70" y="155" font-size="3">20 mm scale check</text>

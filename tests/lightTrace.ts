@@ -22,12 +22,11 @@ function move(t: Triangles, f: (x: number, y: number, z: number) => number[]) {
   return out;
 }
 // Put the prints together as the assembly guide says, using rotations only.
-// `wires` adds the two 0.2 mm wires in that bottom corner: one behind the other,
-// or side by side as the worst case.
+// The LED arm stands in the named corner, or is left out.
 export function install(
   prints: Record<string, Triangles>,
   height: number,
-  wires?: { corner: string; beside?: boolean },
+  corner?: string,
 ) {
   const front = height + 9 + wallPlate;
   const placed = [
@@ -47,28 +46,18 @@ export function install(
       ]);
     }),
   ];
-  if (wires) {
+  // The arm prints flat: its length along x, its foot toward -y.
+  if (corner) {
     const h = Math.SQRT1_2,
-      s = wires.corner === "left" ? -1 : 1;
-    for (const sign of [-1, 1]) {
-      const along = 78.4 + (wires.beside ? 0 : 0.3 * sign),
-        across = wires.beside ? 0.1 * sign : 0;
-      const x = s * h * (along + across),
-        y = h * (across - along);
-      const ring = Array.from({ length: 16 }, (_, i) => [
-        x + 0.1 * Math.cos((i * Math.PI) / 8),
-        y + 0.1 * Math.sin((i * Math.PI) / 8),
-      ]);
-      const tube = ring.flatMap(([ax, ay], i) => {
-        const [bx, by] = ring[(i + 1) % 16];
-        const top = height + 9.6;
-        return [
-          ...[ax, ay, 0.6, bx, by, 0.6, bx, by, top],
-          ...[ax, ay, 0.6, bx, by, top, ax, ay, top],
-        ];
-      });
-      placed.push(Float64Array.from(tube));
-    }
+      sx = corner.endsWith("left") ? -h : h,
+      sy = corner.startsWith("bottom") ? -h : h;
+    placed.push(
+      move(prints["LED arm"], (x, y, z) => [
+        sx * x - sy * (z - 1),
+        sy * x + sx * (z - 1),
+        -y,
+      ]),
+    );
   }
   const all = new Float64Array(placed.reduce((n, t) => n + t.length, 0));
   let at = 0;
@@ -81,12 +70,12 @@ export function install(
 export function readZip(bytes: Uint8Array) {
   const files = unzipSync(bytes);
   const prints: Record<string, Triangles> = {};
-  for (const name of ["Wall plate", "Front cover", ...sideNames])
+  for (const name of ["Wall plate", "Front cover", ...sideNames, "LED arm"])
     prints[name] = readStl(files[name + ".stl"]);
   const text = new TextDecoder().decode(files["Assembly.txt"]);
   const height = Number(text.match(/LED center (\d+) mm/)![1]);
   const diameter = 10 * Number(text.match(/diameter (\d+) cm/)![1]);
-  const corner = text.match(/bottom (left|right) corner/)![1];
+  const corner = text.match(/use the ((bottom|top) (left|right)) corner/)![1];
   return { prints, height, diameter, corner };
 }
 

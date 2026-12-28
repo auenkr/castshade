@@ -3,7 +3,7 @@ import { projectionIssue } from "./validation";
 import { rankDesigns, maxLedHeight } from "./autoHeight";
 import { projectionLimits } from "./geometry";
 import type { Corner } from "./led";
-import { parts, assembly, wires, type PackedMesh } from "./model";
+import { parts, assembly, type PackedMesh } from "./model";
 import { simulate, compare, darkCorner, HD } from "./simulator";
 
 export type Request = {
@@ -20,6 +20,7 @@ export type Response =
   | {
       height: number;
       corner: Corner;
+      exposed: number;
       meshes: PackedMesh[];
       shadow: Uint8ClampedArray<ArrayBuffer>;
       overlap: number;
@@ -45,13 +46,15 @@ function selectBox({ pixels, threshold, invert, diameter }: Request) {
   for (const { box } of ranked) {
     try {
       const items = parts(box);
+      // Without the arm first, to find the corner where its shadow shows least.
       const blocked = simulate(
-        assembly(items, box.height, false),
+        assembly(items, box.height, false, "bottom left").slice(0, -1),
         box.height,
         diameter,
       );
-      const corner = darkCorner(blocked, box.height, diameter);
-      simulate(wires(box.height, corner), box.height, diameter).forEach(
+      const { corner, exposed } = darkCorner(blocked, box.height, diameter);
+      const built = assembly(items, box.height, false, corner);
+      simulate(built.slice(-1), box.height, diameter).forEach(
         (v, i) => (blocked[i] |= v),
       );
       const { overlap } = compare(
@@ -64,7 +67,7 @@ function selectBox({ pixels, threshold, invert, diameter }: Request) {
       );
       if (!overlap)
         throw Error("No matching silhouette. Adjust the crop or threshold.");
-      return { items, blocked, overlap, box, corner };
+      return { items, built, blocked, overlap, box, corner, exposed };
     } catch (error) {
       failure ??= error;
     }
@@ -74,7 +77,15 @@ function selectBox({ pixels, threshold, invert, diameter }: Request) {
 self.onmessage = ({ data }: MessageEvent<Request>) => {
   try {
     const { pixels, threshold, invert, diameter } = data;
-    const { items, blocked, overlap, box: d, corner } = selectBox(data);
+    const {
+      items,
+      built,
+      blocked,
+      overlap,
+      box: d,
+      corner,
+      exposed,
+    } = selectBox(data);
     const height = d.height;
     const bridges = d.panels.reduce((n, p) => n + p.bridges, 0);
     // Show support bridges and panel details while the 4K pass runs.
@@ -85,12 +96,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     );
     if (data.previewOnly) return;
     self.postMessage({ stage: "Rendering 4K projection…" });
-    const detail = simulate(
-      [...assembly(items, height, false), ...wires(height, corner)],
-      height,
-      diameter,
-      HD,
-    );
+    const detail = simulate(built, height, diameter, HD);
     const shadow = renderShadow(detail, height, diameter);
     const meshes = items.map(({ geometry: g }) => ({
       position: g.getAttribute("position").array as Float32Array,
@@ -99,6 +105,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     const result: Response = {
       height,
       corner,
+      exposed,
       meshes,
       limits: projectionLimits(
         pixels,

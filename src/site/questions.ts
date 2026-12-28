@@ -10,7 +10,7 @@ export const questions: [string, string][] = [
   ],
   [
     "Can the light be a different color?",
-    "Yes. Pick a color in the editor, and the parts list names an LED for it. White, amber, red, blue and green use parts whose datasheets we checked. For warm white, rose, violet and aqua the list gives the size to look for. The printed parts are the same for every color.",
+    "Yes. Pick a color in the editor, and the parts list names an LED for it. White, amber, red, blue and green use parts whose datasheets we checked. For warm white, rose, violet and aqua the list gives the size to look for. The printed parts are the same for every color. The LED sits on its own clip-in arm, so you can also print a second arm and swap colors.",
   ],
   [
     "Can I use a normal light bulb?",
@@ -18,7 +18,7 @@ export const questions: [string, string][] = [
   ],
   [
     "Can I change the picture later?",
-    "Yes. Print four new sides and reuse the wall plate and front cover. The new sides must be made for the same LED distance as the lamp.",
+    "Yes. Print four new sides and reuse the wall plate, front cover and LED arm. The new sides must be made for the same LED distance as the lamp. The arm fits all four corners, so move it to the one named in the new guide.",
   ],
   [
     "Why is the edge of the shadow a little soft?",

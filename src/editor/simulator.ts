@@ -1,6 +1,6 @@
 import { Vector3, type Mesh } from "three";
 import { N, R, start } from "./geometry.ts";
-import type { Corner } from "./led.ts";
+import { arm, cornerWay, corners } from "./led.ts";
 
 // The ring at the wall end blocks a little more than the lid.
 export const excludedWidth = (height: number) =>
@@ -81,29 +81,36 @@ export function simulate(
   return blocked;
 }
 
-// The two wires cross the light in one of the bottom corners. Choose the corner
-// with the least light along the way, where their thin line shows least.
+// The leg of the LED arm darkens a narrow wedge toward one corner. Choose the
+// corner where the least light is lost, and tell how much of the wedge is lit.
 export function darkCorner(
   blocked: Uint8Array,
   height: number,
   diameter: number,
-): Corner {
-  const n = Math.sqrt(blocked.length);
-  const light = (side: number) => {
-    let sum = 0;
+) {
+  const n = Math.sqrt(blocked.length),
+    step = diameter / n;
+  const lit = corners.map((corner) => {
+    const [sx, sy] = cornerWay(corner).map((v) => v * Math.SQRT1_2);
+    let light = 0,
+      all = 0;
     for (
       let r = excludedWidth(height) * Math.SQRT1_2;
       r < diameter / 2;
-      r += diameter / n
+      r += step / 2
     ) {
-      const at = r * Math.SQRT1_2 * (n / diameter);
-      const x = Math.floor(n / 2 + side * at),
-        y = Math.floor(n / 2 + at);
-      for (let k = -2; k <= 2; k++) sum += +!blocked[y * n + x + k];
+      const half = (r * arm.width) / 2 / arm.near;
+      for (let w = -half; w <= half; w += step / 2) {
+        const x = Math.floor(n / 2 + (sx * r - sy * w) / step),
+          y = Math.floor(n / 2 - (sy * r + sx * w) / step);
+        light += +!blocked[y * n + x];
+        all++;
+      }
     }
-    return sum;
-  };
-  return light(-1) < light(1) ? "left" : "right";
+    return light / all;
+  });
+  const exposed = Math.min(...lit);
+  return { corner: corners[lit.indexOf(exposed)], exposed };
 }
 
 export function compare(

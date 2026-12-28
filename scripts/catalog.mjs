@@ -58,7 +58,7 @@ async function work() {
       throw Error(design.id + " was rejected");
     const text = await page.locator("body").innerText();
     results[design.id] = {
-      match: Number(text.match(/(\d+)% shadow overlap/)[1]),
+      match: Number(text.match(/(\d+)% match/)[1]),
       depth: text.match(/Box depth ([\d.]+) mm/)[1],
     };
     await page.getByText("4K PNG").click();

@@ -16,20 +16,53 @@ export const ledSpec = {
   // Design choices for the separate carrier and power leads (mm).
   boardRadius: 5,
   boardDepth: 1,
-  channelWidth: 1,
-  channelDepth: 1.2,
+  channelDepth: 1.2, // of the groove in the back of the wall plate
 } as const;
-// Two enamelled wires run inside the box from the cover to the wall plate, down
-// one of the two bottom corners. Seen from the LED they sit one behind the
-// other, so they cast a single thin line. Distances are from the box center.
+// The LED arm is a separate flat print, shaped like an L. Its foot clicks into a
+// socket in any corner of the wall plate, its leg stands in that corner and its
+// other end holds the LED in the middle of the box, facing the wall. Distances
+// run from the middle of the box along its diagonal, and up from the wall.
+export const arm = {
+  width: 2, // across the diagonal; this is what casts a shadow
+  near: 66, // the leg, from here
+  far: 74.2, // to here, clear of the ring on the cover
+  foot: 78, // the foot reaches into the ring
+  fit: 0.12, // around the foot
+  seat: 0.05, // the latch pushes the foot against the end of its socket
+  depth: 4.5, // of the part behind the LED
+  bore: 3, // room for the contacts behind the board
+  // A strip along the foot flexes away until its barb drops under a lip.
+  latch: { thick: 1.6, slit: 0.8, length: 11, barb: 0.6, bend: 0.1 },
+  // Wall of the socket, which is as high as the ring.
+  socket: { wall: 2, inner: 3 },
+  // A tab behind the LED drops into a ring on the cover, which centers it.
+  tab: { half: 3.4, length: 2.6, clear: 0.3 },
+  ring: { inner: 3.6, outer: 4.9 },
+  // Two wires lie side by side in a groove on the flat face of the arm.
+  groove: { at: 70.6, width: 1.4, depth: 0.8, behind: 1.5 },
+} as const;
+// The power comes from the wall end: two thin insulated wires enter through a
+// groove across the back of the wall plate, pass a hole beside the foot of the
+// arm and follow its groove to the LED. 0.5 mm is 30 AWG wire-wrap wire.
 export const wire = {
-  diameter: 0.2,
-  radius: 78.4, // to the middle of the corner holes
-  apart: 0.6,
-  hole: 2, // along the diagonal; as wide as the channel in the cover
-  exit: 2.2, // width of the groove across the back of the wall plate
+  diameter: 0.5, // with insulation
+  radius: arm.groove.at,
+  apart: 0.55,
+  hole: 1.6, // along the diagonal
+  exit: 3, // width of the groove across the back of the wall plate
 } as const;
-export type Corner = "left" | "right";
+// Where the arm stands, as you face the wall.
+export const corners = [
+  "bottom left",
+  "bottom right",
+  "top left",
+  "top right",
+] as const;
+export type Corner = (typeof corners)[number];
+export const cornerWay = (corner: Corner) => [
+  corner.endsWith("left") ? -1 : 1,
+  corner.startsWith("bottom") ? -1 : 1,
+];
 // From the light center to the back of the carrier board.
 export const stackDepth =
   ledSpec.depth + ledSpec.boardDepth - ledSpec.lightCenter;

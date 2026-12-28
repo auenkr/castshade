@@ -24,7 +24,7 @@ test("catalog designs have distinct fronts", () => {
 });
 
 for (const design of designs) {
-  test(`${design.id}: connected cover, supported post and matching preview`, async () => {
+  test(`${design.id}: connected cover, supported LED ring and matching preview`, async () => {
     assert.ok(design.front);
     const source = await fronts[design.front]();
     const cover = readCover(source.cover);

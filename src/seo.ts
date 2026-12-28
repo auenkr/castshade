@@ -36,7 +36,7 @@ const app = {
     "Convert an image to a wall shadow",
     "Remove the image background",
     "Preview the shadow at 4096 × 4096 pixels",
-    "Download six STL files with assembly instructions",
+    "Download seven STL files with assembly instructions",
     "Join the box without screws",
   ],
 };
@@ -91,7 +91,7 @@ function designPage(design: Design) {
 export const home = page(
   "/",
   "Shadow Lamp Maker: Turn Any Image into an STL | Castshade",
-  "Turn an image into a 3D-printable shadow lamp. Preview the wall shadow, then download six STL files that click together. Free, and it runs in your browser.",
+  "Turn an image into a 3D-printable shadow lamp. Preview the wall shadow, then download seven STL files that click together. Free, and it runs in your browser.",
   [
     website,
     app,
@@ -110,7 +110,7 @@ export const pages = [
   page(
     "/editor",
     "Shadow Lamp Editor: Image to STL | Castshade",
-    "Add an image, adjust its shadow on the wall and export a shadow lamp as six STL files. Free, with no account and no upload.",
+    "Add an image, adjust its shadow on the wall and export a shadow lamp as seven STL files. Free, with no account and no upload.",
     [website, app, trail(["Home", "/"], ["Editor", "/editor"])],
   ),
   page(

@@ -68,10 +68,8 @@ export const front = {
   bar: 0.5, // thinnest solid line
   gap: 0.5, // narrowest opening
   bridge: 0.9, // holds the middle of an A or a D
-  hub: 5, // solid disc that carries the LED post
+  hub: 5, // solid disc that carries the ring for the LED arm
   unit: 0.002, // of the stored coordinates
-  // The wires leave the post this far above the outside face, clear of the openings.
-  wires: [5.2, 7.2],
 } as const;
 export const names = ["Top", "Right", "Bottom", "Left"];
 export const axes = [

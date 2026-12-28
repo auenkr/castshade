@@ -1,7 +1,15 @@
-import { frontCover, wallPlate } from "./frame.ts";
+import { armAt90, frontCover, wallPlate } from "./frame.ts";
 import type { Cover } from "./front.ts";
 import { mount, mountingTemplate } from "./wallPlate.ts";
-import { ledFor, ledSpec, stackDepth, wire, type Corner } from "./led.ts";
+import {
+  arm,
+  cornerWay,
+  ledFor,
+  ledSpec,
+  stackDepth,
+  wire,
+  type Corner,
+} from "./led.ts";
 import * as T from "three";
 import { STLExporter } from "three/examples/jsm/exporters/STLExporter.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -14,7 +22,6 @@ import {
   outer,
   panelMesh,
   plate,
-  front,
   type Design,
   joint,
 } from "./geometry.ts";
@@ -67,7 +74,17 @@ export function validateMesh(g: T.BufferGeometry) {
     if (!edges.has((key % pos.count) * pos.count + Math.floor(key / pos.count)))
       throw Error("Unclosed surface");
 }
-export const partNames = ["Wall plate", "Front cover", ...names];
+export const partNames = ["Wall plate", "Front cover", ...names, "LED arm"];
+// The stored arm fits an LED 90 mm from the wall. Every other distance only
+// needs a longer or shorter leg, so move all that lies past the middle of it.
+function ledArm(height: number) {
+  return {
+    index: armAt90.index,
+    position: armAt90.position.map((v, i) =>
+      i % 3 === 1 && v < -40 ? v + 90 - height : v,
+    ),
+  };
+}
 export function parts(d: Design) {
   return [
     wallPlate,
@@ -76,6 +93,7 @@ export function parts(d: Design) {
       const { points, faces } = panelMesh(p, d.height);
       return { position: points, index: faces };
     }),
+    ledArm(d.height),
   ].map((part, i) => solid(part, i));
 }
 function solid(
@@ -99,7 +117,7 @@ function makeMesh(g: T.BufferGeometry, i: number) {
   const obj = new T.Mesh(
     g,
     new T.MeshStandardMaterial({
-      color: [0x757980, 0xddd9d1][i] ?? 0xb2b4b8,
+      color: { 0: 0x757980, 1: 0xddd9d1, 6: 0xd9975b }[i] ?? 0xb2b4b8,
       flatShading: true,
     }),
   );
@@ -139,22 +157,21 @@ export function guide(
 ) {
   const led = ledFor(color);
   const shade = led.name.toLowerCase();
-  const hand = corner === "left" ? "right" : "left";
   const only = (text: string) => (picture ? text : "");
   return numbered(`Wall-mounted shadow box • ${boxDimensions(height)}. Approximate illuminated diameter ${diameter / 10} cm. LED center ${height} mm from the wall.
 
 ## What you need
 
-- Six printed parts (wall plate, front cover and four sides).
+- Seven printed parts (wall plate, LED arm, front cover and four sides).
 - 3D printer, 0.4 mm nozzle and matte black filament. Lighter colors let stray light into the shadow. PETG flexes better than PLA for the latches.
 ${
   led.part
     ? `- One ${led.part} LED (${shade}).
-- Separate round PCB, Ø10 × 1 mm, black if possible. Use the manufacturer’s footprint (two 0.8 × 0.8 mm pads with a 0.85 mm gap)${led.clear ? ", moved 0.25 mm so that the chip in the lens is centered" : ""}. Rear contacts inside the Ø5 mm bore.`
+- Separate round PCB, Ø10 × 1 mm, black if possible. Use the manufacturer’s footprint (two 0.8 × 0.8 mm pads with a 0.85 mm gap)${led.clear ? ", moved 0.25 mm so that the chip in the lens is centered" : ""}. Rear contacts in the middle 5 mm, where the arm has a hole for them.`
     : `- One ${shade} 0603 SMD LED${led.sold ? `, often sold as ${led.sold}` : ""}. It must be 1.6 × 0.8 mm and about 0.75 mm high, with a flat lens, a beam of 120° or more and a rating of 20 mA. No specific part has been checked for this color.
-- Separate round PCB, Ø10 × 1 mm, black if possible. Use the footprint from the LED’s datasheet. Rear contacts inside the Ø5 mm bore.`
+- Separate round PCB, Ø10 × 1 mm, black if possible. Use the footprint from the LED’s datasheet. Rear contacts in the middle 5 mm, where the arm has a hole for them.`
 }
-- Two enamelled copper wires, each 0.2 mm thick (SWG 36 or AWG 32).
+- Two thin insulated wires, red and black, no more than 0.5 mm thick with their insulation (30 AWG wire-wrap wire). About 20 cm of each runs inside the box, and the rest must reach the driver. 0.2 mm enamelled wire fits too.
 - External regulated 20 mA constant-current LED driver rated for the LED’s forward drop (${led.volts ? `${led.volts[0]} V typical, ${led.volts[1]} V maximum at 20 mA` : "see its datasheet"}).
 - Soldering tools, solder, glue, tape, straight edge, thin paper for shims and sandpaper.
 - Wall template.svg, ruler, drill and thin flat screwdriver.
@@ -162,17 +179,18 @@ ${
 
 ## Print and check the fit
 
-The wall plate ${picture ? "fits" : "and front cover fit"} every design. Sides fit only designs with the same ${height} mm LED distance.
+The wall plate ${picture ? "fits" : "and front cover fit"} every design. The LED arm and the sides fit only designs with the same ${height} mm LED distance.
 
-1. Load parts as supplied in mm, rims up and side pegs up.${only(" The front cover prints with its picture face down.")}
+1. Load parts as supplied in mm, rims up and side pegs up. The LED arm lies flat.${only(" The front cover prints with its picture face down.")}
 2. Set variable line width, 0.08 mm layers and solid fill.
 3. Check thin features and sloped cuts in the slicer.
-${only("4. Print everything in black. No other filament is needed.\n")}4. Print the wall plate and one side.
+${only("4. Print everything in black. No other filament is needed.\n")}4. Print the wall plate, the LED arm and one side.
 5. Clear any stringing from the two slits at each end of the side.
 6. Remove sagging strands from the socket roofs in the wall plate. Each side’s four rectangular keys bear the load against these roofs, setting the LED distance.
 7. Look through the round holes in the back of the wall plate and clear sagging strands from the roofs of the two screw caps.
 8. Press one end straight into the wall plate until it clicks. Each end has a springy latch.
 8. Release it again with a thin flat screwdriver in the narrow gap at the very edge of the side, beside the wall plate. Take a side off, at the end of this guide, explains the twist.
+9. Clear any stringing from the slit in the foot of the arm. Push the foot straight into any corner socket of the wall plate until it clicks. Pull it out again.
 9. Print the front cover and remaining three sides.
 10. Clear the side slits and front cover socket roofs as before.
 ${only("11. Clear any stringing from the openings of the picture.\n")}
@@ -193,35 +211,20 @@ Warning: Never connect the LED directly to 5 V or mains. Observe polarity at the
 
 1. Place the LED on the PCB with its long axis running left to right. ${led.clear ? "Center the small chip that you see in the clear lens. It sits 0.25 mm off the middle of the LED." : "Center it."}
 2. Solder the LED to the pads.
-3. Scrape the enamel off both ends of each wire.
+3. Strip 2 mm at both ends of each wire. On enamelled wire, scrape the enamel off.
 4. Tin the bare ends.
-5. Solder the wires to the rear contacts.
+5. Solder the red wire to the positive rear contact (anode) and the black wire to the negative one (cathode).
 
-## Fit the LED
+## Fit the LED to the arm
 
-Facing the wall, use the bottom ${corner} corner for the wires. The picture is darkest there.
+1. Lead both wires out of the hole in the round pad, through its open side.
+2. Press them side by side into the groove, along the arm and down its leg to the foot. Let the rest hang free.
+3. Hold them in the groove with small drops of glue. Keep glue off the foot.
+4. Glue only the PCB to the round pad, with the lens facing the same way as the foot. Line up the round edges, because the LED must sit in the middle. Its long axis runs level once the arm stands in its corner, so turn it 45° to the arm. Keep glue off the lens.
+5. Lay the arm flat before the glue sets. Measure along the leg from the end of the foot to the front of the lens. It should be ${(height - plate - ledSpec.lightCenter).toFixed(2)} mm. Up to 0.15 mm less is fine.
+6. Add a thin paper shim under the board if the lens sits too far from the foot, or sand the pad if it sits too close.
 
-1. Turn the cover’s inside toward you with both bottom corner ${picture ? "openings" : "grooves"} pointing down. Left and right are reversed.
-2. Feed both wires through the ${picture ? "" : `${(lid(height) - height - stackDepth).toFixed(2)} mm `}post.
-${
-  picture
-    ? `3. Lead them out of the slot in the post on your ${hand}, and straight across to the opening in the ring there. The ramp turns them up through the corner hole.
-4. Pull them straight, and secure them in the opening with a drop of glue. Loose wires show as dark lines in the picture.`
-    : `3. Press them into the groove on your ${hand} and under the rim. The ramp turns them up through the corner hole.
-4. Secure the wires in the groove with a drop of glue.`
-}
-5. Provide strain relief for the wires.
-6. Glue only the PCB to the post with the lens facing the wall. Keep glue off the lens.
-
-## Check the lens height
-
-Check before the glue sets. Lens height affects sharpness. A deep lens cuts off the outer shadow.
-
-1. Lay a straight edge across the front cover rim.
-2. Check that the lens front sits ${(joint.rimHeight - lid(0) - ledSpec.lightCenter).toFixed(2)} mm below it. Up to 0.15 mm closer is fine.
-3. Add a thin paper shim under the board if the lens sits too deep.
-4. Sand the end of the post if the lens sits too high.
-5. Recheck the gap after any adjustment.
+Note: This distance affects the size and sharpness of the shadow. 1 mm too much makes a 75 cm shadow about 3–4 cm smaller.
 
 ## Test the light
 
@@ -232,25 +235,33 @@ Check before the glue sets. Lens height affects sharpness. A deep lens cuts off 
 
 Note: The wall takes the color of the fitted LED. This guide is for ${shade}. For another color, choose it in the app and download the files again. The printed parts stay the same.
 
+## Fit the arm
+
+The power comes in at the wall end. From there the wires run through the ${corner.split(" ")[0]} groove behind the wall plate, through the small hole in the ${corner} socket, up the groove in the leg and along the arm to the LED.
+
+Facing the wall, use the ${corner} corner. The picture is darkest there, which hides the shadow of the leg best. The arm fits all four corners, so check this again when you print sides with another picture.
+
+1. Hold the wall plate as it will hang, with its inside facing you. The round ends of the two screw slots point down.
+2. Feed both wires through the small hole in the ${corner} socket.
+3. Push the foot of the arm straight in until it clicks and sits flat on the plate.
+4. Pull the slack gently from behind the plate.
+
 ## Join the sides
 
 The box snaps together without screws or glue.
 
-1. Find each side’s number. It is the number of dots on the inside.
-2. As you face the wall, the places are ${names.map((name, i) => `${name}: side ${i + 1}`).join(", ")}.
-3. Point the dotted ends toward the front cover.
-4. Line up the first side’s pegs with the sockets in the wall plate and front cover.
-5. Press each end straight in until it clicks.
-6. Fit two more sides the same way.
-7. Pass both wires through the hole in the bottom ${corner} corner of the wall plate.
-8. Snap in the last side.
-9. Pull the slack gently from behind the plate.
-10. Check that the wires run straight, one behind the other as seen from the LED. The preview includes their thin line. Thick, loose or side-by-side wires cast a darker line.
-11. Secure them behind the plate with a small piece of tape.
+1. Hold the front cover over the arm. The tab behind the LED drops into the ring in the middle of the cover, which centers the LED.
+2. Find each side’s number. It is the number of dots on the inside.
+3. As you face the wall, the places are ${names.map((name, i) => `${name}: side ${i + 1}`).join(", ")}.
+4. Point the dotted ends toward the front cover.
+5. Line up the first side’s pegs with the sockets in the wall plate and front cover.
+6. Press each end straight in until it clicks.
+7. Fit the other three sides the same way.
+8. Secure the wires behind the plate with a small piece of tape.
 
 ## Hang the box
 
-1. Lay the wires in the groove across the back of the wall plate.
+1. Lay the wires in the ${corner.split(" ")[0]} groove across the back of the wall plate.
 2. Lead them out sideways at either edge, flat against the wall, or through the hole you drilled behind the groove.
 3. Leave enough slack to lift the box off the screws.
 4. Fit the lower Ø${mount.entry} mm openings over the screw heads.
@@ -268,6 +279,15 @@ The box snaps together without screws or glue.
 5. Twist gently to push the springy strip away from the cover.
 6. Lift that end of the side.
 7. Repeat at the wall plate. The other sides stay in place.
+
+## Change the arm or the LED
+
+The front cover holds no wires, and the arm is not glued.
+
+1. Switch off the power, lift the box off the wall and disconnect the wires from the driver.
+2. Free the front cover from all four sides, as above, and lift it off.
+3. Pull the arm straight out of its socket. A firm pull releases the click.
+4. Push in another arm, for example one with an LED of another color.
 `);
 }
 export function archive(items: ReturnType<typeof parts>, instructions: string) {
@@ -300,6 +320,7 @@ export function assembly(
   items: ReturnType<typeof parts>,
   height: number,
   split: boolean,
+  corner: Corner,
 ) {
   const gap = split ? 22 : 0;
   return items.map((item, i) => {
@@ -310,7 +331,12 @@ export function assembly(
       obj.position.z = lid(height) + plate + gap;
       obj.position.x = split ? 165 : 0;
     }
-    if (i >= 2) {
+    if (i === 6) {
+      const frame = armFrame(corner);
+      obj.setRotationFromMatrix(frame);
+      obj.position.setFromMatrixColumn(frame, 2).multiplyScalar(-arm.width / 2);
+      obj.position.z = split ? armLift : 0;
+    } else if (i >= 2) {
       const [nx, ny] = axes[i - 2];
       obj.setRotationFromMatrix(
         new T.Matrix4().makeBasis(
@@ -326,25 +352,49 @@ export function assembly(
   });
 }
 
-// The two wires as straight runs: out of the post, along the cover, down one
-// corner and out sideways behind the wall plate. They are not printed, but the
-// simulation includes them because the run between the rings crosses the light.
-export function wires(height: number, corner: Corner, picture = false) {
-  const side = corner === "left" ? -1 : 1;
-  const material = new T.MeshStandardMaterial({ color: 0x9a5a34 });
-  const run = picture
-      ? lid(height) + plate - (front.wires[0] + front.wires[1]) / 2
-      : lid(height) + 0.15,
+const armLift = 150;
+const wireTail = 7; // stays inside the dark band around the box
+// The arm prints with its length along x and its leg along -y.
+function armFrame(corner: Corner) {
+  const [x, y] = cornerWay(corner).map((v) => v * Math.SQRT1_2);
+  return new T.Matrix4().makeBasis(
+    new T.Vector3(x, y, 0),
+    new T.Vector3(0, 0, -1),
+    new T.Vector3(-y, x, 0),
+  );
+}
+// The two wires as straight runs: out of the pad, along the arm, down its leg
+// and out sideways behind the wall plate. They are not printed. They stay inside
+// the outline of the arm, so they cast no shadow of their own.
+// For the 3D view, `lift` raises the arm off the wall plate and `tail` lets the
+// wires stick out beside the box.
+export function wires(height: number, corner: Corner, lift = 0, tail = 0) {
+  const [sx, sy] = cornerWay(corner);
+  const { groove } = arm;
+  const inside = (groove.depth - arm.width) / 2,
+    seat = height + stackDepth + lift,
     back = ledSpec.channelDepth / 2;
+  // From [along the arm, across it, up from the wall].
+  const at = (u: number, w: number, z: number) =>
+    new T.Vector3(
+      (sx * u - sy * w) * Math.SQRT1_2,
+      (sy * u + sx * w) * Math.SQRT1_2,
+      z,
+    );
   return [-1, 1].flatMap((sign) => {
-    const at = (wire.radius + (sign * wire.apart) / 2) * Math.SQRT1_2;
+    const material = new T.MeshStandardMaterial({
+      color: sign < 0 ? 0xe0352b : 0x17181a,
+    });
+    const aside = (sign * wire.apart) / 2;
+    const run = seat + groove.behind + aside,
+      out = at(groove.at + aside, inside, back);
     const path = [
-      [sign * 0.45, 0, height + stackDepth],
-      [sign * 0.2 * Math.SQRT1_2, sign * side * 0.2 * Math.SQRT1_2, run],
-      [side * at, -at, run],
-      [side * at, -at, back],
-      [side * outer, -at, back],
-    ].map((p) => new T.Vector3(...p));
+      at(aside, inside, seat),
+      at(aside, inside, run),
+      at(groove.at + aside, inside, run),
+      out,
+      new T.Vector3(sx * (outer + tail), out.y, back),
+    ];
     return path.slice(1).map((to, i) => {
       const from = path[i];
       const way = to.clone().sub(from);
@@ -375,7 +425,6 @@ export function ledAssembly(
   color: string,
   corner: Corner,
   split = false,
-  picture = false,
 ) {
   const group = new T.Group();
   const spec = ledSpec;
@@ -424,8 +473,12 @@ export function ledAssembly(
     0,
     front + spec.depth + spec.boardDepth / 2,
   ).rotation.x = Math.PI / 2;
-  if (split) return group;
-  wires(height, corner, picture).forEach((obj) => group.add(obj));
+  // The group moves up with the arm, but the wires start at the wall plate.
+  const lift = split ? armLift : 0;
+  wires(height, corner, lift, wireTail).forEach((obj) => {
+    obj.position.z -= lift;
+    group.add(obj);
+  });
   return group;
 }
 
@@ -441,7 +494,6 @@ export function render(
   cutaway: boolean,
   ledColor: string,
   corner: Corner,
-  picture: boolean,
   turn: { current?: Turn },
 ) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
@@ -464,18 +516,13 @@ export function render(
   const light = new T.DirectionalLight(0xfff3da, 2.3);
   light.position.set(4, 9, 6);
   scene.add(light, new T.HemisphereLight(0xffffff, 0x807870, 1.65));
-  const built = assembly(items, height, split);
+  const built = assembly(items, height, split, corner);
   scene.add(...built.filter((_, i) => !cutaway || i < 2 || i > 3));
-  const electronics = ledAssembly(height, ledColor, corner, split, picture);
-  electronics.position.set(split ? 165 : 0, 0, split ? 22 : 0);
+  const electronics = ledAssembly(height, ledColor, corner, split);
+  electronics.position.z = split ? armLift : 0;
   scene.add(electronics);
   const glow = new T.SpotLight(ledColor, 4200, 0, Math.PI / 2, 0.6);
-  glow.position.set(
-    electronics.position.x,
-    0,
-    height + electronics.position.z - 0.05,
-  );
-  glow.target.position.set(electronics.position.x, 0, 0);
+  glow.position.z = height + electronics.position.z - 0.05;
   scene.add(glow, glow.target);
   const draw = () => r.render(scene, camera);
   controls.addEventListener("change", () => {

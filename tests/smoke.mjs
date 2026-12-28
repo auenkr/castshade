@@ -1,6 +1,6 @@
 import { Mesh } from "three";
 import { STLLoader } from "three/examples/jsm/loaders/STLLoader.js";
-import { assembly, partNames, wires } from "../src/editor/model.ts";
+import { assembly, partNames } from "../src/editor/model.ts";
 import { gunzipSync } from "node:zlib";
 import { penumbra, shade } from "../src/editor/lighting.ts";
 import { HD, simulate } from "../src/editor/simulator.ts";
@@ -35,10 +35,10 @@ try {
     const files = unzipSync(await readFile(path));
     assert.equal(
       Object.keys(files).filter((f) => f.endsWith(".stl")).length,
-      6,
+      7,
     );
     assert.ok(files["Wall template.svg"]);
-    assert.equal(Object.keys(files).length, 8);
+    assert.equal(Object.keys(files).length, 9);
     return files;
   };
   const saveProjection = async (name) => {
@@ -181,7 +181,7 @@ try {
   assert.match(instructions, /Print everything in black/);
   assert.match(
     new TextDecoder().decode(plainFront["Assembly.txt"]),
-    /7.40 mm post/,
+    /Push the foot of the arm straight in until it clicks/,
   );
   assert.match(instructions, /20 mA/);
   assert.match(instructions, /until it clicks/);
@@ -519,8 +519,18 @@ try {
   );
   const guide = new TextDecoder().decode(updated["Assembly.txt"]);
   const height = Number(guide.match(/LED center (\d+) mm/)[1]);
-  const corner = guide.match(/bottom (left|right) corner/)[1];
+  const corner = guide.match(
+    /use the ((?:bottom|top) (?:left|right)) corner/,
+  )[1];
   assert.ok(height >= 60 && height <= 90);
+  // The editor names the same corner, and says whether the arm shows.
+  await p
+    .getByText(
+      new RegExp(
+        `in the ${corner} corner, where the picture is darkest\\. (Its shadow stays hidden|About \\d+% of its thin shadow shows)`,
+      ),
+    )
+    .waitFor();
   assert.ok(guide.includes((height + 11.4).toFixed(1) + " mm"));
   assert.ok(
     (
@@ -531,7 +541,7 @@ try {
     ).includes((height + 11.4).toFixed(1) + " mm"),
   );
   const simulated = simulate(
-    [...assembly(reloaded, height, false), ...wires(height, corner)],
+    assembly(reloaded, height, false, corner),
     height,
     730,
     HD,

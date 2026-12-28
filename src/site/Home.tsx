@@ -105,12 +105,12 @@ export function Home() {
               width={1200}
               height={780}
               loading="lazy"
-              alt="The shadow lamp taken apart: wall plate, four cut-out sides and the front cover with its LED post"
+              alt="The shadow lamp taken apart: wall plate, four cut-out sides, the front cover and the clip-in arm that holds the LED"
             />
-            <h3>Print six parts</h3>
+            <h3>Print seven parts</h3>
             <p>
-              Use one matte black filament. Wire the LED, then click the box
-              together.
+              Use one matte black filament. Fix the LED to its arm, then click
+              everything together.
             </p>
           </li>
           <li>
@@ -160,8 +160,8 @@ export function Home() {
               <tr>
                 <th scope="row">Printed parts</th>
                 <td>
-                  A wall plate, a front cover and four sides, which click
-                  together without screws
+                  A wall plate, an LED arm, a front cover and four sides, which
+                  click together without screws
                 </td>
               </tr>
               <tr>
@@ -173,7 +173,10 @@ export function Home() {
               </tr>
               <tr>
                 <th scope="row">Wires</th>
-                <td>Hidden inside the box, out behind the wall plate</td>
+                <td>
+                  From the wall, behind the wall plate and along the arm to the
+                  LED
+                </td>
               </tr>
               <tr>
                 <th scope="row">You also need</th>

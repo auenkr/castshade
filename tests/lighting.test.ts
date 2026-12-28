@@ -61,7 +61,7 @@ test("every color has an LED, and the guide names it", () => {
     // The beam reaches half of its peak at the angle on the datasheet.
     if (led.angle)
       assert.ok(Math.abs(beam(led.angle / 2, led.beam) - 0.5) < 0.01);
-    const text = guide(90, 730, "left", led.color);
+    const text = guide(90, 730, "top left", led.color);
     assert.match(text, new RegExp(`light up ${led.name.toLowerCase()}\\.`));
     if (led.part) assert.ok(text.includes(`One ${led.part} LED`));
     else assert.match(text, /0603 SMD LED/);

@@ -26,9 +26,8 @@ export function mountingTemplate() {
       ${centers.map((x) => `<g transform="translate(${x} 0)" fill="none" stroke="#111" stroke-width=".25"><circle r="2"/><path d="M-4 0h8M0 -4v8"/></g>`).join("")}
       <text y="12" font-size="3.1">Level and mark both centers</text>
       <text y="19" font-size="2.8">Leave room above to lift off the box</text>
-      <path d="M${-outer} ${(groove - wire.exit / 2).toFixed(2)}h${2 * outer}m0 ${wire.exit}h${-2 * outer}" fill="none" stroke="#777" stroke-width=".2"/>
-      <text y="${(groove + 0.8).toFixed(2)}" font-size="2">wire groove</text>
-      <text y="${(groove - 4).toFixed(2)}" font-size="2.8">To hide the wires, drill up to Ø6 on this groove</text>
+      ${[-groove, groove].map((y) => `<path d="M${-outer} ${(y - wire.exit / 2).toFixed(2)}h${2 * outer}m0 ${wire.exit}h${-2 * outer}" fill="none" stroke="#777" stroke-width=".2"/><text y="${(y + 0.8).toFixed(2)}" font-size="2">wire groove</text>`).join("\n      ")}
+      <text y="${(groove - 4).toFixed(2)}" font-size="2.8">To hide the wires, drill up to Ø6 on the groove that you use</text>
     </g>
     <path d="M60 146v4m0 -2h20m0 -2v4" fill="none" stroke="#111" stroke-width=".3"/>
     <text x="70" y="155" font-size="3">20 mm scale check</text>

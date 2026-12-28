@@ -28,7 +28,7 @@ for (const [name, least] of [
       diameter,
       corner: side,
     } = readZip(readFileSync(`example/${name}.zip`));
-    const box = install(prints, height, { corner: side });
+    const box = install(prints, height, side);
     // The app's own preview, averaged onto a coarse grid.
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(box, 3));
@@ -191,52 +191,63 @@ for (const [name, least] of [
     );
     assert.equal(bright, 0);
 
-    // The hidden wires cast a thin line. Measure its middle where the wall would
-    // be fully lit, and check that the app's own preview shows the same.
+    // The leg of the arm casts a dark stripe toward its corner. Measure it where
+    // the wall would be lit without the arm, and check that the app's own
+    // preview shows the same width and darkness.
     const bare = tracer(install(prints, height));
-    const beside = tracer(
-      install(prints, height, { corner: side, beside: true }),
-    );
-    // The line is too thin for the coarser copy used above.
     const sharp = penumbra(
       simulate([new T.Mesh(g)], height, diameter, HD),
       height,
       diameter,
     );
-    const line = [0, 0, 0];
+    const sx = side.endsWith("left") ? -Math.SQRT1_2 : Math.SQRT1_2,
+      sy = side.startsWith("bottom") ? -Math.SQRT1_2 : Math.SQRT1_2;
+    const middle = [0, 0],
+      width = [0, 0];
     let points = 0;
-    for (let r = 100; r < 0.47 * diameter; r += 0.5) {
-      const x = (side === "left" ? -r : r) * Math.SQRT1_2,
-        y = -r * Math.SQRT1_2;
-      const share = (t: typeof trace) => {
-        const rand = random(7);
-        let seen = 0;
-        for (let s = 0; s < 256; s++) {
-          emit({ height: lens }, x, y, 0, rand, p);
-          seen += +(
-            t(x, y, 0, p[0] - x, p[1] - y, p[2], 0.999999, true).triangle < 0
-          );
-        }
-        return seen / 256;
-      };
-      if (share(bare) < 1) continue;
+    for (let r = 100; r < 0.47 * diameter; r += 1) {
+      const reach = Math.ceil((2.2 * r) / 66);
+      const row = Array.from({ length: 4 * reach + 1 }, (_, i) => {
+        const w = i / 2 - reach;
+        const x = sx * r - sy * w,
+          y = sy * r + sx * w;
+        const share = (t: typeof trace) => {
+          const rand = random(7);
+          let seen = 0;
+          for (let s = 0; s < 64; s++) {
+            emit({ height: lens }, x, y, 0, rand, p);
+            seen += +(
+              t(x, y, 0, p[0] - x, p[1] - y, p[2], 0.999999, true).triangle < 0
+            );
+          }
+          return seen / 64;
+        };
+        return { x, y, share };
+      });
+      if (row.some(({ share }) => share(bare) < 1)) continue;
       points++;
-      const col = Math.floor((x / diameter + 0.5) * HD),
-        row = Math.floor((0.5 - y / diameter) * HD);
-      line[0] += 1 - share(trace);
-      line[1] += sharp[row * HD + col] / 255;
-      line[2] += 1 - share(beside);
+      row.forEach(({ x, y, share }, i) => {
+        const dark = [
+          1 - share(trace),
+          sharp[
+            Math.floor((0.5 - y / diameter) * HD) * HD +
+              Math.floor((x / diameter + 0.5) * HD)
+          ] / 255,
+        ];
+        dark.forEach((v, k) => {
+          width[k] += v / 2;
+          if (i === 2 * reach) middle[k] += v;
+        });
+      });
     }
-    if (points < 20)
-      t.diagnostic(`the wires in the ${side} corner stay in the shadow`);
+    if (points < 5)
+      t.diagnostic(`the arm in the ${side} corner stays in the shadow`);
     else {
-      const [traced, shown, loose] = line.map((v) => v / points);
       t.diagnostic(
-        `the wires in the ${side} corner block ${(100 * traced).toFixed(0)}% of the light, ${(100 * shown).toFixed(0)}% in the preview, ${(100 * loose).toFixed(0)}% side by side`,
+        `the arm in the ${side} corner: ${points} mm lit beside it, stripe ${(width[0] / points).toFixed(1)} mm wide, ${(width[1] / points).toFixed(1)} mm in the preview`,
       );
-      // The preview also scatters light 0.65 mm in the wall surface, which the
-      // tracer leaves out. That spreads the same line wider and paler.
-      assert.ok(traced < 0.35 && Math.abs(traced - shown) < 0.12);
+      for (const v of middle) assert.ok(v / points > 0.95);
+      assert.ok(Math.abs(width[0] - width[1]) / points < 0.6);
     }
 
     // The datasheet does not say where the light leaves the lens. This is the

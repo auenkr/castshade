@@ -163,6 +163,7 @@ const same = (a: Selection, b: Selection) =>
 type Verified = {
   height: number;
   corner: Corner;
+  exposed: number; // share of the arm's shadow that falls on lit wall
   limits: { minHeight: number; minDiameter: number };
   selection: Selection;
   items: ReturnType<typeof parts>;
@@ -223,11 +224,11 @@ export function Editor({ design }: { design: Design }) {
   const glow = useMemo(
     () =>
       hasFront && showFront && cover
-        ? tint(led, shownHeight, cover.openings).toDataURL()
+        ? tint(led, shownHeight, cover.openings, verified?.corner).toDataURL()
         : undefined,
-    [hasFront, showFront, cover, led, shownHeight],
+    [hasFront, showFront, cover, led, shownHeight, verified?.corner],
   );
-  const corner = verified?.corner ?? "right";
+  const corner = verified?.corner ?? "bottom left";
   const [previewHeight, setPreviewHeight] = useState<number>();
   const heightMM = previewHeight ?? shownHeight;
   const overlap = verified?.overlap ?? 0,
@@ -656,6 +657,7 @@ export function Editor({ design }: { design: Design }) {
             commit({
               height: data.height,
               corner: data.corner,
+              exposed: data.exposed,
               selection: choice,
               limits: data.limits,
               items,
@@ -706,13 +708,12 @@ export function Editor({ design }: { design: Design }) {
         cutaway,
         led,
         corner,
-        !!picture,
         turn,
       );
     } catch {
       G(true);
     }
-  }, [model, result, shownHeight, zoom, split, cutaway, led, corner, picture]);
+  }, [model, result, shownHeight, zoom, split, cutaway, led, corner]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (pending || dialog.current?.open) return;
@@ -1012,6 +1013,14 @@ export function Editor({ design }: { design: Design }) {
                   ? `LED to buy: ${fitted.part}.`
                   : `The guide lists the size to look for${fitted.sold ? `. Shops call it ${fitted.sold}` : ""}.`}
               </p>
+              {verified && !checking && (
+                <p className="settingHelp">
+                  {`The LED clips in on its own arm, in the ${corner} corner, where the picture is darkest. `}
+                  {verified.exposed < 0.03
+                    ? "Its shadow stays hidden."
+                    : `About ${Math.round(verified.exposed * 100)}% of its thin shadow shows on the lit wall.`}
+                </p>
+              )}
               {hasFront && (
                 <div className="row">
                   <SettingLabel label="Front picture" />
@@ -1246,6 +1255,7 @@ export function Editor({ design }: { design: Design }) {
                     shownDiameter * 10,
                     led,
                     shownHeight,
+                    corner,
                     picture?.openings,
                   )
                 }
@@ -1383,9 +1393,9 @@ export function Editor({ design }: { design: Design }) {
         </p>
         <p>
           The match compares your picture with the shadow of a perfect point of
-          light. It counts the support bridges and leaves out the hidden center.
-          The app checks that every part is one closed solid, but this design
-          has not been printed and tested yet.
+          light. It counts the support bridges and the leg of the LED arm, and
+          leaves out the hidden center. The app checks that every part is one
+          closed solid, but this design has not been printed and tested yet.
         </p>
       </dialog>
     </div>

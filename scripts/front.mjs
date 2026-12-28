@@ -1,8 +1,8 @@
 // Turns a picture into the openings of a front cover for black filament. Dark
 // areas and ink lines let the light out, and everything else stays solid. Run
 // `node scripts/front.mjs <name> <image> [x y size]`, where the last three
-// choose a square of the image in pixels. The LED post stands behind the
-// middle, so put a light spot there. Environment variables: LEVEL is the tone
+// choose a square of the image in pixels. The ring for the LED arm sits
+// behind the middle, so put a light spot there. Environment variables: LEVEL is the tone
 // from 0 to 1 below which an area is dark, LINE is how much darker than its
 // surroundings a line must be, HOLD lists spots to keep solid as x,y,radius in
 // mm from the middle, and SVG saves a drawing of the result.
@@ -233,7 +233,7 @@ if (process.env.SUPPORT) {
   ).simplify(0.004);
 }
 const loops = open.toPolygons();
-// The solid area that hangs on to the LED post by necks of at least this width.
+// The solid area that hangs on to the middle by necks of at least this width.
 for (const neck of [1, 2, 3]) {
   const piece = frame
     .subtract(open)

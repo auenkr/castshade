@@ -1,5 +1,5 @@
 import { front, outer, plate } from "./geometry.ts";
-import { ledFor, wallLux } from "./led.ts";
+import { arm, cornerWay, ledFor, wallLux, type Corner } from "./led.ts";
 import { exposure, lightLevel, wallRGB } from "./lighting.ts";
 // The color of a surface that shows the LED's light at this level, from 0 to 1.
 const channels = (color: string) =>
@@ -41,8 +41,14 @@ export const plateLux = (
   curve?: readonly number[],
 ) => (wallLux(radius, height - plate, curve) * 0.05) / 0.8;
 // What someone in front of the box sees through the openings, in the color of the
-// LED and at the exposure of the wall.
-export function tint(led: string, height: number, openings: number[][][]) {
+// LED and at the exposure of the wall. The LED arm stands in front of the plate and
+// its dark back crosses the picture.
+export function tint(
+  led: string,
+  height: number,
+  openings: number[][][],
+  corner?: Corner,
+) {
   const c = document.createElement("canvas"),
     size = (c.width = c.height = 1536),
     mid = size / 2,
@@ -65,6 +71,16 @@ export function tint(led: string, height: number, openings: number[][][]) {
   }
   ctx.fillStyle = lamp;
   ctx.fill("evenodd");
+  if (corner) {
+    const [x, y] = cornerWay(corner);
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.strokeStyle = `rgb(${wallRGB.join(",")})`;
+    ctx.lineWidth = arm.width * scale;
+    ctx.beginPath();
+    ctx.moveTo(mid, mid);
+    ctx.lineTo(mid + x * mid, mid - y * mid);
+    ctx.stroke();
+  }
   return c;
 }
 export function exportPNG(
@@ -72,6 +88,7 @@ export function exportPNG(
   diameter: number,
   led: string,
   height: number,
+  corner: Corner,
   openings?: number[][][],
 ) {
   const c = document.createElement("canvas");
@@ -103,7 +120,7 @@ export function exportPNG(
   if (openings) {
     const half = (w * front.half) / outer;
     ctx.drawImage(
-      tint(led, height, openings),
+      tint(led, height, openings, corner),
       mid - half,
       mid - half,
       2 * half,

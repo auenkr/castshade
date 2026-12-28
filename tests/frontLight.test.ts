@@ -83,23 +83,20 @@ test("a 0.4 mm nozzle can print the picture, and it holds the LED", () => {
   const { min, max } = middle.bounds();
   assert.ok(max[0] - min[0] > 110 && max[1] - min[1] > 110);
 });
-test("the wires fit behind the picture", () => {
-  const built = assembly(withPicture(blank, cover), 90, false);
-  assert.equal(built.length, 6);
+test("the wires stay with the arm, clear of the picture", () => {
+  const built = assembly(withPicture(blank, cover), 90, false, "bottom left");
+  assert.equal(built.length, 7);
   const box = new T.Box3().setFromObject(built[1]);
   assert.ok(Math.abs(box.max.z - lid(90) - plate) < 1e-4);
-  // The wires cross behind the openings, clear of them.
-  for (const wire of wires(90, "left", true))
-    assert.ok(
-      new T.Box3().setFromObject(wire).max.z < lid(90) + plate - front.face - 2,
-    );
+  for (const wire of wires(90, "top right"))
+    assert.ok(new T.Box3().setFromObject(wire).max.z < lid(90) - 3);
 });
 test("the guide needs no paper and no other filament for a picture", () => {
-  const plain = guide(90, 730, "left", "#00ff1e"),
-    picture = guide(90, 730, "left", "#00ff1e", true);
+  const plain = guide(90, 730, "bottom left", "#00ff1e"),
+    picture = guide(90, 730, "bottom left", "#00ff1e", true);
   assert.match(picture, /Print everything in black/);
   for (const text of [plain, picture]) {
-    assert.match(text, /Six printed parts/);
+    assert.match(text, /Seven printed parts/);
     assert.doesNotMatch(text, /[$`{}]|undefined|NaN/);
     assert.doesNotMatch(text, /white filament|filament change/);
     assert.doesNotMatch(text, /tracing paper|white card|paper template/i);
@@ -123,7 +120,7 @@ test("the picture glows as shown and the shadow stays dark", (t) => {
     ),
   );
   const depth = height + 9 + plate;
-  const trace = tracer(install(prints, height, { corner }));
+  const trace = tracer(install(prints, height, corner));
   const lamp = { height: height - 0.15 },
     p = [0, 0, 0],
     rand = random(5);
@@ -163,7 +160,8 @@ test("the picture glows as shown and the shadow stays dark", (t) => {
   }
   // Look straight in through the openings, ring by ring.
   const seen = { plate: 0, wall: 0 };
-  for (let k = 1; k < 8; k++) {
+  // Farther out, the openings only show the corner sockets for the arm.
+  for (let k = 1; k < 7; k++) {
     let sum = 0,
       n = 0;
     for (let i = 0; i < 6000; i++) {
@@ -179,7 +177,7 @@ test("the picture glows as shown and the shadow stays dark", (t) => {
         continue;
       }
       const z = top - hit.t;
-      // The caps over the screw slots are black too. The rest are wires.
+      // The caps over the screw slots are black too. The rest is the arm.
       if (Math.abs(z - plate) > 0.01) continue;
       seen.plate++;
       n++;
